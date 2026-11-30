@@ -754,6 +754,12 @@ namespace uel {
                 editStr(u8"次の Scene", ui->nextScene);
                 ImGui::Checkbox(u8"結果を表示", &ui->showResult);
                 ImGui::Checkbox(u8"ロールを選ぶ画面にする", &ui->roleSelect);
+                // 2つ目・3つ目のボタン（5-5c）。文字と Scene の両方を入れると、1つ目の右に並ぶ
+                ImGui::TextDisabled(u8"ボタン 2・3（文字と Scene を入れると出る）");
+                editStr(u8"ボタン 2 の文字", ui->button2Text);
+                editStr(u8"ボタン 2 の Scene", ui->button2Scene);
+                editStr(u8"ボタン 3 の文字", ui->button3Text);
+                editStr(u8"ボタン 3 の Scene", ui->button3Scene);
             }
             ImGui::PopID();
         }

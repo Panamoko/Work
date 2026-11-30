@@ -61,7 +61,7 @@ namespace uel {
         };
 
         // 読み込み中ファイルの schemaVersion（保存時は最新）。古い版に無い項目は読まない
-        constexpr int kSchemaLatest = 28;
+        constexpr int kSchemaLatest = 29;
         int g_loadSchema = kSchemaLatest;
 
         // 版 12〜15 のファイルは「Specular Power」で保存されている。版 16 からの roughness に換算する。
@@ -123,6 +123,8 @@ namespace uel {
             std::vector<int> mshNoCollision;
             // 経路探索のグリッドの範囲（v28。5-4c）。初期値は NavBoundsComponent と同じ
             bool  hasNavBounds = false; float nbHalfX = 50.0f, nbHalfY = 10.0f, nbHalfZ = 50.0f, nbCell = 1.0f, nbStep = 1.0f;
+            // ScreenUI の2つ目・3つ目のボタン（v29。5-5c）。版 28 以前のファイルは空のまま＝ボタン1つ
+            std::string uiButton2, uiNext2, uiButton3, uiNext3;
             template<class A> void serialize(A& ar) {
                 ar(CEREAL_NVP(name), CEREAL_NVP(transform), CEREAL_NVP(hasMesh), CEREAL_NVP(mesh),
                     CEREAL_NVP(hasHP), CEREAL_NVP(hp), CEREAL_NVP(maxHp),
@@ -177,6 +179,8 @@ namespace uel {
                 if (g_loadSchema >= 28)
                     ar(CEREAL_NVP(hasNavBounds), CEREAL_NVP(nbHalfX), CEREAL_NVP(nbHalfY), CEREAL_NVP(nbHalfZ),
                         CEREAL_NVP(nbCell), CEREAL_NVP(nbStep));                                                // v28
+                if (g_loadSchema >= 29)
+                    ar(CEREAL_NVP(uiButton2), CEREAL_NVP(uiNext2), CEREAL_NVP(uiButton3), CEREAL_NVP(uiNext3));  // v29
             }
         };
 
@@ -229,6 +233,8 @@ namespace uel {
                 ed.hasUI = true; ed.uiTitle = ui->title; ed.uiSub = ui->subtitle;
                 ed.uiButton = ui->buttonText; ed.uiNext = ui->nextScene; ed.uiShowResult = ui->showResult;
                 ed.uiRoleSelect = ui->roleSelect;
+                ed.uiButton2 = ui->button2Text; ed.uiNext2 = ui->button2Scene;     // v29（5-5c）
+                ed.uiButton3 = ui->button3Text; ed.uiNext3 = ui->button3Scene;
             }
             if (auto* gr = e.GetComponent<GameRuleComponent>()) {
                 ed.hasRule = true; ed.ruleWin = gr->winScene; ed.ruleLose = gr->loseScene; ed.ruleDelay = gr->endDelay;
@@ -329,6 +335,8 @@ namespace uel {
                 ui->title = ed.uiTitle; ui->subtitle = ed.uiSub; ui->buttonText = ed.uiButton;
                 ui->nextScene = ed.uiNext; ui->showResult = ed.uiShowResult;
                 ui->roleSelect = ed.uiRoleSelect;
+                ui->button2Text = ed.uiButton2; ui->button2Scene = ed.uiNext2;     // v29（5-5c）。版 28 以前は空＝ボタン1つ
+                ui->button3Text = ed.uiButton3; ui->button3Scene = ed.uiNext3;
             }
             if (ed.hasRule) {
                 auto* gr = e.AddComponent<GameRuleComponent>();

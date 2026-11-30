@@ -173,14 +173,31 @@ namespace uel {
                     flow.requestedScene = ui->nextScene;
                 }
             }
-            else if (!ui->buttonText.empty() && !ui->nextScene.empty()) {
-                ImVec2 bs(220.0f, 44.0f);
-                ImGui::SetCursorScreenPos(ImVec2(imgPos.x + (viewWidth - bs.x) * 0.5f, y + 10.0f));
-                ImGui::PushID(slot.get());
-                bool go = ImGui::Button(ui->buttonText.c_str(), bs);
-                ImGui::PopID();
-                if (ImGui::IsKeyPressed(0x0D, false)) go = true;   // Enterでも決定（0x0D = VK_RETURN）
-                if (go && flow.requestedScene.empty()) flow.requestedScene = ui->nextScene;
+            else {
+                // ボタン（5-5c で 3 つまで）：文字と行き先の Scene の両方が入っているものだけを、横に並べて真ん中にそろえる。
+                // Enter は並んだ中の1つ目（Enterでも決定。0x0D = VK_RETURN）。幅は 220px まで、画面が狭ければ縮める
+                const std::string* texts[3] = { &ui->buttonText, &ui->button2Text,  &ui->button3Text };
+                const std::string* scenes[3] = { &ui->nextScene,  &ui->button2Scene, &ui->button3Scene };
+                int shown[3]; int n = 0;
+                for (int b = 0; b < 3; ++b)
+                    if (!texts[b]->empty() && !scenes[b]->empty()) shown[n++] = b;
+                if (n > 0) {
+                    const float gap = 16.0f, bh = 44.0f;
+                    float bw = (viewWidth - 40.0f - gap * (n - 1)) / n;
+                    if (bw > 220.0f) bw = 220.0f;
+                    float x = imgPos.x + (viewWidth - (bw * n + gap * (n - 1))) * 0.5f;
+                    int chosen = -1;
+                    ImGui::PushID(slot.get());
+                    for (int k = 0; k < n; ++k, x += bw + gap) {
+                        ImGui::SetCursorScreenPos(ImVec2(x, y + 10.0f));
+                        ImGui::PushID(k);       // 同じ文字のボタンがあっても区別できるように
+                        if (ImGui::Button(texts[shown[k]]->c_str(), ImVec2(bw, bh))) chosen = shown[k];
+                        ImGui::PopID();
+                    }
+                    ImGui::PopID();
+                    if (ImGui::IsKeyPressed(0x0D, false)) chosen = shown[0];
+                    if (chosen >= 0 && flow.requestedScene.empty()) flow.requestedScene = *scenes[chosen];
+                }
             }
             break;   // 画面は1つだけ描く
         }
