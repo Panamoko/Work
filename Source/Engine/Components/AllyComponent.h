@@ -2,6 +2,7 @@
 #include "Engine/Components/Component.h"
 #include "Engine/Scene/EntityId.h"
 #include "Engine/Game/Weapon.h"
+#include "Engine/AI/Blackboard.h"
 #include <DirectXMath.h>
 #include <cstdint>
 #include <vector>
@@ -22,6 +23,11 @@ namespace uel {
     //   蘇生：ダウンした味方（プレイヤーも）がいれば、追従・回復より先に駆け寄って起こす。2人の AI が同じ相手へ行かないよう、
     //         相手の LifeStateComponent に予約してから向かう（4-3）。起こしている間は撃たない・回復しない。
     // まだ無いこと：危険を避けること（敵のそばでも起こしに行く）、撃ちやすい位置・回復しやすい位置へ動くこと、壁との当たり判定（経路だけで避ける）。
+    //
+    // Behavior Tree へ移す途中（CLAUDE.md 12章「AI 仲間の判断を BT に移す計画」）。
+    //   AI-1：判断は今までどおりこのファイルの Update。決めた結果（追う相手・狙う敵・回復の相手・起こす相手・戦闘不能か）を、
+    //         フレームの最後に Blackboard にも書く（WriteBlackboard）。AIDebugOverlay（F3）がそれを頭の上に出す。
+    //   AI-2 から：Blackboard を BT の Service が書き、Task が読む形に少しずつ入れ替える。
     class AllyComponent : public Component {
     public:
         std::unique_ptr<Component> Clone() const override { return std::make_unique<AllyComponent>(*this); }
@@ -75,7 +81,23 @@ namespace uel {
         int  GetMagazineSize() const { return hudMagazine; }
         bool IsReloading() const { return hudReloading; }
 
+        // Blackboard（AI-1）：この AI の判断の結果。表示（AIDebugOverlay）と、AI-2 からの Behavior Tree が読む
+        const Blackboard& GetBlackboard() const { return blackboard; }
+
+        // Blackboard のキーの名前（UE でよく使う名前に合わせた）
+        static constexpr const char* kBBLeader = "Leader";                  // Entity：追いかける相手（プレイヤー）
+        static constexpr const char* kBBTarget = "TargetActor";             // Entity：狙っている敵
+        static constexpr const char* kBBHealTarget = "HealTarget";          // Entity：回復している味方（自分のこともある）
+        static constexpr const char* kBBReviveTarget = "ReviveTarget";      // Entity：起こしに向かっている・起こしている味方
+        static constexpr const char* kBBIncapacitated = "Incapacitated";    // Bool  ：戦闘不能（HP 0）
+
     private:
+        // Blackboard（AI-1）。キーは最初の Update で1回だけ登録し、番号を覚える（毎フレーム名前で探さない）
+        Blackboard    blackboard;
+        BlackboardKey bbLeader, bbTarget, bbHealTarget, bbReviveTarget, bbIncapacitated;
+        void InitBlackboard();
+        void WriteBlackboard();
+
         // ---- 実行中の状態（保存しない）----
         EntityId leader;                            // 追いかける相手（プレイヤー）。毎フレーム World を探さないように覚えておく
         std::vector<DirectX::XMFLOAT3> path;        // 今の経路（マスの中心の並び）

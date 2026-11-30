@@ -126,6 +126,7 @@
     <ClInclude Include="External\ImGuizmo\ImGuizmo.h" />
     <ClInclude Include="External\ImGuizmo\ImSequencer.h" />
     <ClInclude Include="External\SphereCast\Include\SphereCast.h" />
+    <ClInclude Include="Source\Engine\AI\Blackboard.h" />
     <ClInclude Include="Source\Engine\AI\EngineNavGrid.h" />
     <ClInclude Include="Source\Engine\Animation\AnimAimOffset.h" />
     <ClInclude Include="Source\Engine\Animation\AnimationClip.h" />
@@ -170,6 +171,7 @@
     <ClInclude Include="Source\Engine\Components\TransformComponent.h" />
     <ClInclude Include="Source\Engine\Config\EngineConfig.h" />
     <ClInclude Include="Source\Engine\Core\Engine.h" />
+    <ClInclude Include="Source\Engine\Editor\AIDebugOverlay.h" />
     <ClInclude Include="Source\Engine\Editor\AnimGraphPanel.h" />
     <ClInclude Include="Source\Engine\Editor\AnimGraphPanelInternal.h" />
     <ClInclude Include="Source\Engine\Editor\CommandHistory.h" />
@@ -232,6 +234,7 @@
     <ClCompile Include="External\ImGuizmo\ImGuizmo.cpp" />
     <ClCompile Include="External\ImGuizmo\ImSequencer.cpp" />
     <ClCompile Include="External\Tracy\TracyClient.cpp" />
+    <ClCompile Include="Source\Engine\AI\Blackboard.cpp" />
     <ClCompile Include="Source\Engine\AI\EngineNavGrid.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimBlendSpaceNode.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimLayeredBlendNode.cpp" />
@@ -252,6 +255,7 @@
     <ClCompile Include="Source\Engine\Components\SpawnerComponent.cpp" />
     <ClCompile Include="Source\Engine\Core\Engine.cpp" />
     <ClCompile Include="Source\Engine\Core\Main.cpp" />
+    <ClCompile Include="Source\Engine\Editor\AIDebugOverlay.cpp" />
     <ClCompile Include="Source\Engine\Editor\AnimEditorPanels.cpp" />
     <ClCompile Include="Source\Engine\Editor\AnimGraphCanvas.cpp" />
     <ClCompile Include="Source\Engine\Editor\AnimGraphPanel.cpp" />

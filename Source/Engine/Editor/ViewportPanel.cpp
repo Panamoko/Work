@@ -25,6 +25,7 @@
 #include "Engine/Editor/GuideOverlay.h"
 #include "Engine/Editor/WaveOverlay.h"
 #include "Engine/Editor/ScreenOverlay.h"
+#include "Engine/Editor/AIDebugOverlay.h"
 #include "Engine/Components/NavBoundsComponent.h"
 #include "Engine/Game/NavBake.h"
 #include <algorithm>
@@ -638,6 +639,8 @@ namespace uel {
             }
             // 案内ロボットの印と「F：ロボットを進める」（5-1。中身は GuideOverlay.cpp）
             if (p) DrawGuideHud(dl, world, *p, overlayView, mouseCaptured);
+            // AI の表示（F3 で切り替え。AI 仲間の Blackboard の中身と、狙う相手への線。AI-1。中身は AIDebugOverlay.cpp）
+            DrawAIDebugOverlay(dl, world, overlayView);
 
             // Title / ロール選択 / Result の画面（ScreenUIComponent。5-5a で ScreenOverlay.cpp に移した）
             DrawScreenUI(dl, world, flow, overlayView);

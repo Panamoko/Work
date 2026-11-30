@@ -165,8 +165,30 @@ namespace uel {
 
     } // namespace
 
+    // Blackboard のキーを登録する（AI-1）。並びは表示の順（追う相手 → 狙う敵 → 回復 → 起こす → 戦闘不能）
+    void AllyComponent::InitBlackboard()
+    {
+        bbLeader = blackboard.AddKey(kBBLeader, BlackboardKeyType::Entity);
+        bbTarget = blackboard.AddKey(kBBTarget, BlackboardKeyType::Entity);
+        bbHealTarget = blackboard.AddKey(kBBHealTarget, BlackboardKeyType::Entity);
+        bbReviveTarget = blackboard.AddKey(kBBReviveTarget, BlackboardKeyType::Entity);
+        bbIncapacitated = blackboard.AddKey(kBBIncapacitated, BlackboardKeyType::Bool);
+    }
+
+    // このフレームに決めた結果を Blackboard に写す（AI-1。判断はまだ Update の中。値が変わったときだけ「変わった回数」が増える）
+    void AllyComponent::WriteBlackboard()
+    {
+        blackboard.SetEntity(bbLeader, leader);
+        blackboard.SetEntity(bbTarget, targetId);
+        blackboard.SetEntity(bbHealTarget, healTargetId);
+        blackboard.SetEntity(bbReviveTarget, reviveTargetId);
+        blackboard.SetBool(bbIncapacitated, incapacitated);
+    }
+
     void AllyComponent::Update(GameContext& ctx)
     {
+        if (!bbLeader.IsValid()) InitBlackboard();      // 最初の1回だけ（Clone した物はキーごと複製されるので、もう一度は登録しない）
+
         Entity& self = ctx.self;
         auto* t = self.GetComponent<TransformComponent>();
         if (!t) return;
@@ -504,6 +526,9 @@ namespace uel {
             downedAnim = downedNow;
             SetAnimValue(an, kAnimDowned, downedNow ? 1.0f : 0.0f);
         }
+
+        // 7) Blackboard へ：このフレームに決めた結果（AI-1。判断はここまでで終わっている）
+        WriteBlackboard();
     }
 
 } // namespace uel

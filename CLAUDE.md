@@ -222,7 +222,7 @@
   | ゲーム | `Components/`、`Game/`、ゲーム用の Prefab・Scene、HUD と画面（`Editor/` の `GuideOverlay` `WaveOverlay` `ScreenOverlay`） |
   | Shader | `Shader/`、`Graphics/` |
   | Animation | `Animation/`、`Systems/AnimationSystem`、アニメの編集画面（`AnimEditorPanels` と `AnimGraph*`）、`Serialization/AnimGraphSerializer` |
-  | AI | `AI/`（今は `EngineNavGrid`）、12章の AI Editor で作る物（`AI/` の下の Blackboard・BT など、`Editor/` の AI の画面）。※ AI 仲間・敵の今の判断（`AllyComponent` / `OpponentComponent`）は、BT へ移すまではゲームのセッションが持つ。移す作業を始めるときに、どちらが持つかをユーザーと決める（2026-11-30 にユーザーがこの分け方でよいと決めた） |
+  | AI | `AI/`（今は `EngineNavGrid`）、12章の AI Editor で作る物（`AI/` の下の Blackboard・BT など、`Editor/` の AI の画面）。※ **AI 仲間の判断（`AllyComponent.*` と Ally の Task・Service）は AI のセッションが持つ**（移す間も移した後も。2026-11-30 にユーザーが決めた。12章）。敵（`OpponentComponent`）は今までどおりゲームのセッション |
 - **共通のファイル**（`InspectorPanel.cpp`、`StageSerializer.cpp`、`ViewportPanel.cpp`、`Engine.cpp`、`EngineConfig.h`、`CLAUDE.md`）を触る作業は、**同時に2つ進めない**。
 - **作業を始める前に、今のファイルを読み直す**（`git status` と `git log` も見る）。セッションの途中でも、ユーザーがほかのセッションの変更を貼っていることがある。覚えている中身を前提に指示を書かない。
 - **1つの変更を貼ってもらったら、すぐコミットしてもらう**（コミットはユーザーが行う）。ほかのセッションの作業に移る前にコミットされていると、どの変更がどこから来たか分かり、戻すこともできる。
@@ -754,7 +754,7 @@ Source/Engine/
 
 | 日付 | から | へ | 中身（つなぐ所） | 状況 |
 |---|---|---|---|---|
-| 2026-11-30 | ゲーム | AI | **AI Editor を始める**（12章）。最初は AI 仲間（`AllyComponent`）の判断を Behavior Tree に移す計画を立てる：全体の分け方・最初の小さな1歩・`AllyComponent` をどちらのセッションが持つか、をユーザーに出す。今の判断（追従・攻撃・Support の回復・起こしに行く予約・タクティカルリロード・向く順番）と同じ動きを保つ。つなぐ所：`Components/AllyComponent.*`、`LifeStateComponent`（予約・蘇生）、`Game/Weapon`・`Game/WeaponTrace`（撃つ・見えるか）、`Game/Team.h`、`AI/EngineNavGrid`、`Game/MatchStats`（回復量を数えている行は残す） | 依頼済み |
+| 2026-11-30 | ゲーム | AI | **AI Editor を始める**（12章）。最初は AI 仲間（`AllyComponent`）の判断を Behavior Tree に移す計画を立てる：全体の分け方・最初の小さな1歩・`AllyComponent` をどちらのセッションが持つか、をユーザーに出す。今の判断（追従・攻撃・Support の回復・起こしに行く予約・タクティカルリロード・向く順番）と同じ動きを保つ。つなぐ所：`Components/AllyComponent.*`、`LifeStateComponent`（予約・蘇生）、`Game/Weapon`・`Game/WeaponTrace`（撃つ・見えるか）、`Game/Team.h`、`AI/EngineNavGrid`、`Game/MatchStats`（回復量を数えている行は残す） | 計画は済み（2026-11-30。12章「AI 仲間の判断を BT に移す計画」）。AI-1 から実装 |
 
 **最優先は 0章のロードマップ**（協力型 PvE のゲーム作り）。段階 1「3人チーム」・2「基本の AI 戦闘」・4「ダウン・蘇生」・5「ウェーブ・勝敗」（Title から Result まで一周。2026-11-30）は済み。段階 3「武器」は仕組みだけ済み（武器の種類と値はキャラのモデルが決まってから）。**次は AI Editor（AI のセッション。12章）**。段階 6「アビリティ」はその後（2026-11-30 にユーザーが決めた。計画はまだ。始めるときに全体の分け方とユーザーの決めることを出す。エフェクト・音が関わるので、2章「分野をまたぐ作業の引き継ぎ」に沿って分ける）。**AI のセッションが `AllyComponent` を触っている間、ゲームのセッションは `AllyComponent.*` を変えない**（同じファイルを2つのセッションで同時に直さない）。各段階はさらに小さく分け、1つずつビルドと動作確認をする。資料の優先度は、ロール選択・チームと AI 仲間が最優先、武器・HP と蘇生・ウェーブ・HUD が高、アビリティが中〜高、敵・ボスと演出が中、AI の集合指示が低〜中（基本の AI ができてから）。
 
@@ -852,3 +852,36 @@ Source/Engine/
 - **`.vcxproj`**：資料は「理由を説明せずに変えない」、1章は「変えない（ユーザーが VS で足す）」。**1章のほうに従う。**
 - **ゲームのロードマップとの順番**：**0章のゲームの段階を先に進め、AI Editor はその後**。始めるときは資料の MVP（敵 AI）ではなく **AI 仲間（`AllyComponent`）から**。具体的にいつ始めるか（どの段階の後か）はまだ決めていない。
 - 2026-11-16 の段階 0 の調査で分かったこと：Play 中に出てくる AI 仲間・敵は編集用の World にいないので Hierarchy で選べない（Debugger には Play 中の World から選ぶ一覧が要る）。昔の BT（`2df15d7`）は `owner` の生ポインタを持つので `World::Clone` と合わない。
+- 始める時期は 2026-11-30 に決まった：段階 5 の後・段階 6 より先（0章のロードマップの段階 9 の行）。
+
+### AI 仲間の判断を BT に移す計画（2026-11-30 にユーザーが決めた）
+- **今の判断の形**：`AllyComponent::Update`（約 340 行）は「1つの行動を選ぶ」形ではなく、3つが同時に動いている。①どこへ動くか（起こしに行く ＞ ついて行く）②手で何をするか（起こす ＞ 回復 ＞ 撃つ、無ければタクティカルリロード。移動中も撃つ・回復する）③周りを調べる（狙う敵・回復の相手・起こしに行く相手を 0.3 秒ごとに選ぶ）。ほかに向く順番・地面と重力・アニメの値。
+- **BT の形**（UE に合わせる）：
+  ```
+  Root（Service：狙う敵を選ぶ / 回復の相手を選ぶ / 起こしに行く相手を選ぶ・予約する）
+  └ Selector
+     ├ [Decorator: ReviveTarget がある]  Sequence: 近づく(1.2m) → 起こす
+     └ SimpleParallel
+          メイン：ついて行く（止まる・動き出す距離はタスクの中で今と同じ）
+          後ろ ：Selector [回復の相手がいる→回復] / [敵がいる→撃つ] / タクティカルリロード
+  ```
+  - 向く順番は AllyComponent の「注目する相手」（UE の AIController の SetFocus。優先度つき）。地面・重力・アニメの値・HUD 用の値は AllyComponent に残す（Pawn / CharacterMovement の仕事）。HP 0 で BT を止め、戻ったら最初から（UE の StopLogic / RestartLogic）。
+  - **木（アセット）は共用し、実行中の状態は AI ごとに持つ**（UE の Node Memory）。Entity は `EntityId` で持つ（`World::Clone` で壊れない。消えた相手は generation で無効になる）。
+  - 予約（`ReserveRevive`）は 0.5 秒で切れるので、Service の間隔とは別に毎フレーム更新する。
+  - 回復量を数える行（`ctx.flow->stats.ForRole(...).healing += ...`）は回復の Task にそのまま移す。HUD が使う取得の関数（`GetAmmo`・`GetHealFrom`・`IsIncapacitated` など）は名前も意味も変えない。
+- **ユーザーが選んだこと**：
+  - **持ち主**：`AllyComponent.*` と Ally の Task・Service は、移す間も移した後も **AI のセッション**。Role / Weapon / WeaponTrace / LifeState / Team / MatchStats はゲームのセッションのまま。段階 6 では、ゲームが「アビリティを使える・使う」関数をロールの Component に作り、AI が「いつ使うか」の Task を作る（0章「誰が操作するか ／ 何ができるか」と同じ分け方）。`OpponentComponent` は今までどおりゲーム。
+  - **動かし方**：**UE 方式の簡易版**。動いている Task は毎フレーム進め、Service は決まった間隔。木を選び直すのは Task が終わったときと Decorator の条件が変わったときだけ（条件は今は毎フレーム調べる。値が変わったら知らせる仕組みは後で。結果は UE の Observer Abort と同じ）。
+  - **保存**：エディタができるまでは木を C++ で組む。その後 `Data/AI/<名前>.bt.json`（`AnimGraphSerializer` と同じ cereal の JSON・版つき）。Scene が持つのはパスだけ（そのとき Scene の版を上げる。ほかのセッションとそろえる）。
+  - **動きながら撃つ**：**SimpleParallel** ノードを作る（UE の BTComposite_SimpleParallel）。
+- **順番**（12章の資料の順番から変えた所：Pathfinding の拡張は飛ばす（5-4c で足りている）、Perception は BT に移した後（今の `CanSee` が使える））。移し方は古い処理を少しずつ入れ替える Strangler Fig。どの段階でも動きは今と同じに保つ。
+  | 段階 | 内容 | 確かめ方 | 状況 |
+  |---|---|---|---|
+  | AI-1 | `AI/Blackboard.h/.cpp`（新規。キーは最初に決めた番号で引く）。AllyComponent が今の判断の結果（Leader / Target / HealTarget / ReviveTarget）を Blackboard にも書く。Play 中に頭の上へ値を出す `Editor/AIDebugOverlay`（新規。キーで切り替え）＋ `ViewportPanel.cpp` に呼び出し1行 | 判断は変えない。表示の値が、撃っている相手・回復の線・起こしに行く相手と合う | 2026-11-30 に渡した（`Claude_deliver/AI-1`）。表は頭の上だと2人が重なるので画面の右上に出す形にした（UE の Gameplay Debugger と同じ）。F3 で切り替え、最初は消えている |
+  | AI-2 | BT の Runtime（Selector / Sequence / Decorator / Service / Task / SimpleParallel、Success / Failure / Running）。最初は今の Update をまるごと1つの Task に包む | 動きが今と同じ。表示に動いているノード | |
+  | AI-3 | 選ぶ処理3つを Service に | 同じ | |
+  | AI-4 | 移動の枝（起こしに行く / ついて行く） | 同じ | |
+  | AI-5 | 手の枝（回復 / 撃つ / タクティカルリロード）。包んでいた Task が消える | Stage を自動で最後まで進め、成績が前と同じ（倒した数 20・ダメージ 2302・回復は Support だけ・CLEAR） | |
+  | AI-6 | 保存の形とノードの種類を名前から作る表 | 保存・読み直しで同じ木 | |
+  | AI-7 | BT のエディタ（Anim Graph のキャンバスを使い回せるか調べてから） | エディタで直した木がゲームで動く | |
+  | AI-8〜 | Perception → Utility AI → EQS → Debugger | | |
