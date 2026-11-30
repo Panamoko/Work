@@ -395,13 +395,15 @@ Source/Engine/
                  ShaderHotReload（実行中に .hlsl を保存するとコンパイルし直す。作業中：コミット済みだが、2026-11-09 時点では Engine からまだ呼ばれていない）
   Assets/        GltfMeshLoader, MeshCache, GltfSkinnedLoader, SkinnedModelCache,
                  TinyGltfImpl（tinygltf / stb_image の実装の埋め込み。プロジェクトで1か所だけ）
-  AI/            EngineNavGrid（A*。5-4c から地面を見て作れる。地面の調べ方は関数で受け取る）
+  AI/            EngineNavGrid（A*。5-4c から地面を見て作れる。地面の調べ方は関数で受け取る）,
+                 Blackboard（AI の判断の情報。キーは番号で引く。AI-1）, BehaviorTree（BT の木と動いている状態。AI-2）,
+                 BTNodes（Selector・Sequence・SimpleParallel・Blackboard の Decorator・Wait。AI-2）, AllyBehavior（AI 仲間の木。AI-2）, AllyServices（AI 仲間の Service：相手を選ぶ。AI-3）, AllyQueries（AI 仲間が周りを調べる関数。AI-3）
   Physics/       GroundQuery（メッシュへのレイ。中身は MeshBVH で調べる）, MeshBVH（三角形の箱の木。5-4a）, HitShapes（球・カプセルへのレイ）
   Serialization/ StageSerializer（Scene・Scene一覧・Prefab・Environment）, AnimGraphSerializer（アニメーショングラフ）
   Editor/        ImGuiLayer（フォント・ドッキング）, ViewportPanel, EditorCamera,
                  EditorPanels（Hierarchy・メニューバー・ショートカット・Environment・NavGrid）,
                  InspectorPanel, AssetBrowserPanel, GuideOverlay（案内ロボットの道の線と HUD。5-1）,
-                 WaveOverlay（ウェーブの表示とボスの HP バー。5-3）, ScreenOverlay（Title・ロール選択・Result の画面。5-5a）,
+                 WaveOverlay（ウェーブの表示とボスの HP バー。5-3）, ScreenOverlay（Title・ロール選択・Result の画面。5-5a）, AIDebugOverlay（F3 の AI 表示。Blackboard と BT。AI-1・AI-2）,
                  AnimEditorPanels（Animation パネル、ノードの詳細欄、通知の編集欄）,
                  AnimGraphPanel（Anim Graph パネルの入口・パラメータ・モンタージュ）,
                  AnimGraphCanvas（キャンバスの共通処理とポーズグラフ）, AnimGraphStateMachineView（ステートマシンの画面）,
@@ -877,9 +879,9 @@ Source/Engine/
 - **順番**（12章の資料の順番から変えた所：Pathfinding の拡張は飛ばす（5-4c で足りている）、Perception は BT に移した後（今の `CanSee` が使える））。移し方は古い処理を少しずつ入れ替える Strangler Fig。どの段階でも動きは今と同じに保つ。
   | 段階 | 内容 | 確かめ方 | 状況 |
   |---|---|---|---|
-  | AI-1 | `AI/Blackboard.h/.cpp`（新規。キーは最初に決めた番号で引く）。AllyComponent が今の判断の結果（Leader / Target / HealTarget / ReviveTarget）を Blackboard にも書く。Play 中に頭の上へ値を出す `Editor/AIDebugOverlay`（新規。キーで切り替え）＋ `ViewportPanel.cpp` に呼び出し1行 | 判断は変えない。表示の値が、撃っている相手・回復の線・起こしに行く相手と合う | 2026-11-30 に渡した（`Claude_deliver/AI-1`）。表は頭の上だと2人が重なるので画面の右上に出す形にした（UE の Gameplay Debugger と同じ）。F3 で切り替え、最初は消えている |
-  | AI-2 | BT の Runtime（Selector / Sequence / Decorator / Service / Task / SimpleParallel、Success / Failure / Running）。最初は今の Update をまるごと1つの Task に包む | 動きが今と同じ。表示に動いているノード | |
-  | AI-3 | 選ぶ処理3つを Service に | 同じ | |
+  | AI-1 | `AI/Blackboard.h/.cpp`（新規。キーは最初に決めた番号で引く）。AllyComponent が今の判断の結果（Leader / Target / HealTarget / ReviveTarget）を Blackboard にも書く。Play 中に頭の上へ値を出す `Editor/AIDebugOverlay`（新規。キーで切り替え）＋ `ViewportPanel.cpp` に呼び出し1行 | 判断は変えない。表示の値が、撃っている相手・回復の線・起こしに行く相手と合う | 2026-11-30 に渡した（`Claude_deliver/AI-1`）。表は頭の上だと2人が重なるので画面の右上に出す形にした（UE の Gameplay Debugger と同じ）。F3 で切り替え、最初は消えている。**済み**（コミット `590fd8d`） |
+  | AI-2 | BT の Runtime（Selector / Sequence / Decorator / Service / Task / SimpleParallel、Success / Failure / Running）。最初は今の Update をまるごと1つの Task に包む | 動きが今と同じ。表示に動いているノード | 2026-11-30 に渡した（`Claude_deliver/AI-2`）。`AI/BehaviorTree`（木と `BTInstance`。ノードの memory は AI ごと、木は共用）・`AI/BTNodes`・`AI/AllyBehavior`（木＝Root(Selector) → LegacyUpdate(Task)）。Blackboard のキーは木が持つ（`BlackboardTemplate`。UE の BlackboardData）。F3 の表に木と動いているノード |
+  | AI-3 | 選ぶ処理3つを Service に | 同じ | 2026-11-30 に渡した（`Claude_deliver/AI-3`）。Root に Service 3つ（`AI/AllyServices`）、関数は `AI/AllyQueries` へ。Service の間隔は `searchInterval`（`BTInstance::ScheduleServiceTick`。UE5 の ScheduleNextTick）。相手が使えなくなったら Task が Blackboard から消して「すぐ選び直して」と頼む。**違いは、選び直しが1フレーム（1/60 秒）遅れることだけ**（決まった時間で動かした比較で確かめた） |
   | AI-4 | 移動の枝（起こしに行く / ついて行く） | 同じ | |
   | AI-5 | 手の枝（回復 / 撃つ / タクティカルリロード）。包んでいた Task が消える | Stage を自動で最後まで進め、成績が前と同じ（倒した数 20・ダメージ 2302・回復は Support だけ・CLEAR） | |
   | AI-6 | 保存の形とノードの種類を名前から作る表 | 保存・読み直しで同じ木 | |

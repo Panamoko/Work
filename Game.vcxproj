@@ -126,7 +126,12 @@
     <ClInclude Include="External\ImGuizmo\ImGuizmo.h" />
     <ClInclude Include="External\ImGuizmo\ImSequencer.h" />
     <ClInclude Include="External\SphereCast\Include\SphereCast.h" />
+    <ClInclude Include="Source\Engine\AI\AllyBehavior.h" />
+    <ClInclude Include="Source\Engine\AI\AllyQueries.h" />
+    <ClInclude Include="Source\Engine\AI\AllyServices.h" />
+    <ClInclude Include="Source\Engine\AI\BehaviorTree.h" />
     <ClInclude Include="Source\Engine\AI\Blackboard.h" />
+    <ClInclude Include="Source\Engine\AI\BTNodes.h" />
     <ClInclude Include="Source\Engine\AI\EngineNavGrid.h" />
     <ClInclude Include="Source\Engine\Animation\AnimAimOffset.h" />
     <ClInclude Include="Source\Engine\Animation\AnimationClip.h" />
@@ -234,7 +239,12 @@
     <ClCompile Include="External\ImGuizmo\ImGuizmo.cpp" />
     <ClCompile Include="External\ImGuizmo\ImSequencer.cpp" />
     <ClCompile Include="External\Tracy\TracyClient.cpp" />
+    <ClCompile Include="Source\Engine\AI\AllyBehavior.cpp" />
+    <ClCompile Include="Source\Engine\AI\AllyQueries.cpp" />
+    <ClCompile Include="Source\Engine\AI\AllyServices.cpp" />
+    <ClCompile Include="Source\Engine\AI\BehaviorTree.cpp" />
     <ClCompile Include="Source\Engine\AI\Blackboard.cpp" />
+    <ClCompile Include="Source\Engine\AI\BTNodes.cpp" />
     <ClCompile Include="Source\Engine\AI\EngineNavGrid.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimBlendSpaceNode.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimLayeredBlendNode.cpp" />

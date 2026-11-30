@@ -398,6 +398,21 @@
     <ClInclude Include="Source\Engine\Editor\AIDebugOverlay.h">
       <Filter>Source\Engine\Editor</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\AI\BehaviorTree.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\AI\BTNodes.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\AI\AllyBehavior.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\AI\AllyServices.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\AI\AllyQueries.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="External\imgui-docking\imgui.cpp">
@@ -615,6 +630,21 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\Editor\AIDebugOverlay.cpp">
       <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\BehaviorTree.cpp">
+      <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\BTNodes.cpp">
+      <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\AllyBehavior.cpp">
+      <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\AllyServices.cpp">
+      <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\AllyQueries.cpp">
+      <Filter>Source\Engine\AI</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

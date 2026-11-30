@@ -3,9 +3,11 @@
 #include "Engine/Components/TransformComponent.h"
 #include "Engine/Components/AllyComponent.h"
 #include "Engine/AI/Blackboard.h"
+#include "Engine/AI/BehaviorTree.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 using namespace DirectX;
 
@@ -26,8 +28,40 @@ namespace uel {
         constexpr int kKeyColCount = sizeof(kKeyCols) / sizeof(kKeyCols[0]);
         const ImU32 kTextCol = IM_COL32(255, 255, 255, 240);
         const ImU32 kDimCol = IM_COL32(170, 170, 170, 220);        // 値が無い（「-」・false）
+        const ImU32 kHeadCol = IM_COL32(255, 220, 120, 255);       // 見出し（「AI DEBUG」「BT」）
         const ImU32 kPanelCol = IM_COL32(0, 0, 0, 150);            // 文字の後ろの板
         const ImU32 kEdgeCol = IM_COL32(0, 0, 0, 150);             // 線の黒い縁
+
+        // BT のノードの結果の色（AI-2）：動いている 黄・成功 緑・失敗 赤・止められた 橙・まだ動いていない 灰色
+        ImU32 ResultColor(BTNodeResult r)
+        {
+            switch (r) {
+            case BTNodeResult::Running: return IM_COL32(255, 220, 120, 255);
+            case BTNodeResult::Success: return IM_COL32(120, 230, 140, 255);
+            case BTNodeResult::Failure: return IM_COL32(255, 110, 100, 255);
+            case BTNodeResult::Aborted: return IM_COL32(230, 150, 90, 255);
+            case BTNodeResult::None:    break;
+            }
+            return kDimCol;
+        }
+
+        // 表の1行（左の文字と右の文字）。毎フレーム作り直すが、入れ物は使い回す（メモリを取り直さない）
+        struct Row {
+            float indent;           // 左の文字の字下げ（px）
+            ImU32 leftCol, rightCol;
+            char  left[96];
+            char  right[96];
+        };
+        std::vector<Row>& Rows()
+        {
+            static std::vector<Row> rows;
+            return rows;
+        }
+        Row& AddRow(float indent, ImU32 leftCol, ImU32 rightCol)
+        {
+            Rows().push_back(Row{ indent, leftCol, rightCol, {}, {} });
+            return Rows().back();
+        }
 
         // 3D の点を画面へ。カメラの後ろなら false（GuideOverlay.cpp と同じ式）
         bool Project(const OverlayView& v, FXMMATRIX vp, const XMFLOAT3& p, ImVec2& out)
@@ -112,6 +146,40 @@ namespace uel {
             }
         }
 
+        // BT の行（AI-2）：ノードを前順に、深さで字下げして並べる（木の形になる）。右に最後の結果。
+        // 動いているノードは「> 」を付けて黄色。ノードの下に、付いている Decorator（[D] 名前 と止め方）と
+        // Service（[S] 名前 と、次に動くまでの秒数）
+        void AddBehaviorRows(const BTInstance& bt)
+        {
+            const BehaviorTree* tree = bt.Tree();
+            if (!tree) return;
+            const float step = 14.0f;       // 1段の字下げ
+            Row& head = AddRow(0.0f, kHeadCol, kDimCol);
+            snprintf(head.left, sizeof(head.left), "BT  %s", tree->Name().c_str());
+            for (int n = 0; n < tree->NodeCount(); ++n) {
+                const BTNode& node = tree->NodeAt(n);
+                const bool active = bt.IsNodeActive(n);
+                const BTNodeResult last = bt.LastResult(n);
+                const float indent = step * node.Depth();
+                Row& r = AddRow(indent, active ? ResultColor(BTNodeResult::Running) : kTextCol, ResultColor(last));
+                snprintf(r.left, sizeof(r.left), "%s%s  (%s)", active ? "> " : "  ", node.Name().c_str(), node.TypeName());
+                snprintf(r.right, sizeof(r.right), "%s", BTNodeResultName(last));
+                for (int d = 0; d < node.DecoratorCount(); ++d) {
+                    const BTDecorator& dec = node.DecoratorAt(d);
+                    Row& dr = AddRow(indent + step, kDimCol, kDimCol);
+                    snprintf(dr.left, sizeof(dr.left), "  [D] %s%s", dec.IsInversed() ? "NOT " : "", dec.Name().c_str());
+                    if (dec.AbortMode() != BTAbortMode::None) snprintf(dr.right, sizeof(dr.right), "abort: %s", BTAbortModeName(dec.AbortMode()));
+                }
+                for (int s = 0; s < node.ServiceCount(); ++s) {
+                    const BTService& svc = node.ServiceAt(s);
+                    Row& sr = AddRow(indent + step, kDimCol, active ? kTextCol : kDimCol);
+                    snprintf(sr.left, sizeof(sr.left), "  [S] %s", svc.Name().c_str());
+                    if (active) snprintf(sr.right, sizeof(sr.right), "%.2fs / %.2fs", bt.ServiceTimeLeft(svc.Index()), svc.Interval());
+                    else        snprintf(sr.right, sizeof(sr.right), "every %.2fs", svc.Interval());
+                }
+            }
+        }
+
     } // namespace
 
     void DrawAIDebugOverlay(ImDrawList* dl, World& world, const OverlayView& v)
@@ -122,12 +190,11 @@ namespace uel {
         // 右上の見出し
         const char* title = "AI DEBUG (F3)";
         const ImVec2 tsz = ImGui::CalcTextSize(title);
-        ShadowText(dl, ImVec2(v.imgPos.x + v.width - tsz.x - 20.0f, v.imgPos.y + 12.0f), IM_COL32(255, 220, 120, 255), title);
+        ShadowText(dl, ImVec2(v.imgPos.x + v.width - tsz.x - 20.0f, v.imgPos.y + 12.0f), kHeadCol, title);
 
         const XMMATRIX vp = XMMatrixMultiply(XMLoadFloat4x4(&v.view), XMLoadFloat4x4(&v.proj));
         const float lineH = ImGui::GetTextLineHeight();
         float panelY = v.imgPos.y + 12.0f + lineH + 10.0f;     // AI ごとの表を置く高さ（見出しの下から積む）
-        char buf[160];
 
         for (const auto& slot : world.Slots()) {
             if (!slot) continue;
@@ -160,29 +227,38 @@ namespace uel {
                 }
             }
 
-            // 2) 画面の右上に、AI ごとの表（1行目に名前、その下にキーと値）。上から順に積む。
-            //    頭の上に出すと、並んで立つ2人の表が重なって読めないので、決まった場所に出す（UE の Gameplay Debugger と同じ）。
-            //    列の幅：キーの名前のいちばん長いもの ＋ すき間、値のいちばん長いもの
-            float nameW = 0.0f, valueW = 0.0f;
+            // 2) 画面の右上に、AI ごとの表を上から順に積む（頭の上に出すと、並んで立つ2人の表が重なって読めない。
+            //    UE の Gameplay Debugger と同じく決まった場所に出す）。
+            //    行：名前 → Blackboard のキーと値 → BT のノード（AI-2）
+            Rows().clear();
+            {
+                Row& r = AddRow(0.0f, kTextCol, kTextCol);
+                snprintf(r.left, sizeof(r.left), "%s", slot->name.c_str());
+            }
             for (int i = 0; i < n; ++i) {
-                nameW = (std::max)(nameW, ImGui::CalcTextSize(bb.KeyName(i).c_str()).x);
-                ImU32 col;
-                FormatValue(world, *slot, *t, bb, i, buf, sizeof(buf), col);
-                valueW = (std::max)(valueW, ImGui::CalcTextSize(buf).x);
+                Row& r = AddRow(0.0f, kDimCol, kTextCol);
+                snprintf(r.left, sizeof(r.left), "%s", bb.KeyName(i).c_str());
+                FormatValue(world, *slot, *t, bb, i, r.right, sizeof(r.right), r.rightCol);
+            }
+            AddBehaviorRows(al->GetBehavior());
+
+            // 列の幅：左（字下げ ＋ 文字）のいちばん長いもの ＋ すき間 ＋ 右のいちばん長いもの
+            float leftW = 0.0f, rightW = 0.0f;
+            for (const Row& r : Rows()) {
+                leftW = (std::max)(leftW, r.indent + ImGui::CalcTextSize(r.left).x);
+                if (r.right[0]) rightW = (std::max)(rightW, ImGui::CalcTextSize(r.right).x);
             }
             const float gap = 12.0f, pad = 6.0f;
-            const float w = (std::max)(nameW + gap + valueW, ImGui::CalcTextSize(slot->name.c_str()).x);
-            const float h = lineH * (n + 1);
+            const float w = leftW + gap + rightW;
+            const float h = lineH * static_cast<float>(Rows().size());
             const float x0 = v.imgPos.x + v.width - 20.0f - w;
             const float y0 = panelY;
             dl->AddRectFilled(ImVec2(x0 - pad, y0 - pad), ImVec2(x0 + w + pad, y0 + h + pad), kPanelCol, 4.0f);
-            ShadowText(dl, ImVec2(x0, y0), kTextCol, slot->name.c_str());
-            for (int i = 0; i < n; ++i) {
-                const float y = y0 + lineH * (i + 1);
-                ShadowText(dl, ImVec2(x0, y), kDimCol, bb.KeyName(i).c_str());
-                ImU32 col;
-                FormatValue(world, *slot, *t, bb, i, buf, sizeof(buf), col);
-                ShadowText(dl, ImVec2(x0 + nameW + gap, y), col, buf);
+            float y = y0;
+            for (const Row& r : Rows()) {
+                ShadowText(dl, ImVec2(x0 + r.indent, y), r.leftCol, r.left);
+                if (r.right[0]) ShadowText(dl, ImVec2(x0 + leftW + gap, y), r.rightCol, r.right);
+                y += lineH;
             }
             panelY += h + pad * 2.0f + 8.0f;     // 次の AI の表は、この下
         }
