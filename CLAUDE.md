@@ -31,11 +31,11 @@
 | 2 基本の AI 戦闘 | AI の攻撃、Support の回復 | 追従・攻撃・回復が動く | **済み**（2026-11-16）。2-1 射撃を共通の処理に（`Game/WeaponTrace`）→ 2-2 AI 仲間の攻撃（a 狙う・撃つ → b 弾の線の表示 → c Inspector と保存。版 23）→ 2-3 Support の回復（a 選んで回復する → b 回復の線の表示） |
 | 3 武器 | ロール専用武器、リロード | 3ロールの戦い方が違う | **仕組みは済み**（2026-11-16）。3-1 マウスを固定する視点操作 → 3-2 プレイヤーの Support の回復（右クリック）→ 3-3 武器の仕組み（`Game/Weapon`。連射・装弾数・リロード・HUD の弾数）→ 3-5 AI 仲間も同じ武器で撃つ。**各ロールの武器の種類と値は、キャラのモデルが決まってから**（ユーザーの希望。今は3ロールとも同じ仮の値） |
 | 4 ダウン・蘇生 | 相互蘇生、制限時間、復帰時の HP | プレイヤーも AI も蘇生できる | **済み**（2026-11-17）。4-1 ダウンの状態（`LifeStateComponent`・ゲームオーバーの判定）→ 4-2 プレイヤーが E 長押しで起こす → 4-3 AI 仲間が起こしに行く（予約）→ 4-4 見た目（ダウンの印・画面の色・低い視点・アニメのパラメータ） |
-| 5 ウェーブ・勝敗 | 全滅で次のウェーブ、ボス、クリア・ゲームオーバー | Title から Result まで一周 | **作業中**。5-1 道と案内ロボット（**済み** 2026-11-17。版 24）→ 5-2 止まる場所でウェーブを始める（**済み** 2026-11-18。版 25）→ 5-3 仮のボス（**済み** 2026-11-18。版 26）→ 5-4 MP_Island で Stage を作る（a 当たり判定の BVH **済み** 2026-11-20 → b 草・花・海を当たり判定から外す **済み** 2026-11-20。版 27 → c NavGrid を島に合わせる **済み** 2026-11-20。版 28 → d Stage を置く **済み** 2026-11-22）→ 5-5 Result の画面（a 結果の基本 **済み** 2026-11-22 → b チームの成績 **済み** 2026-11-30 → c ボタン 3 つ） |
+| 5 ウェーブ・勝敗 | 全滅で次のウェーブ、ボス、クリア・ゲームオーバー | Title から Result まで一周 | **済み**（2026-11-30。コミット `05c1590`「ゲーム一周完成」）。5-1 道と案内ロボット（**済み** 2026-11-17。版 24）→ 5-2 止まる場所でウェーブを始める（**済み** 2026-11-18。版 25）→ 5-3 仮のボス（**済み** 2026-11-18。版 26）→ 5-4 MP_Island で Stage を作る（a 当たり判定の BVH **済み** 2026-11-20 → b 草・花・海を当たり判定から外す **済み** 2026-11-20。版 27 → c NavGrid を島に合わせる **済み** 2026-11-20。版 28 → d Stage を置く **済み** 2026-11-22）→ 5-5 Result の画面（a 結果の基本 **済み** 2026-11-22 → b チームの成績 **済み** 2026-11-30 → c ボタン 3 つ **済み** 2026-11-30。版 29） |
 | 6 アビリティ | 通常アビリティ、クールダウン、ULT | ロールの能力が戦闘に出る | |
 | 7 ボス・敵 | 攻撃パターン、敵の種類 | 役割分担でボスを倒せる | |
 | 8 UI・演出・調整 | HUD、音、エフェクト、難易度 | 説明なしで遊び方が分かる | |
-| 9 AI の高度化 | 蘇生の判断、危険回避、連携、集合 | AI を仲間と感じられる | AI Editor（BT・Utility・Perception・EQS・Debugger）の計画は12章。いつ始めるかは未定 |
+| 9 AI の高度化 | 蘇生の判断、危険回避、連携、集合 | AI を仲間と感じられる | AI Editor（BT・Utility・Perception・EQS・Debugger）の計画は12章。**段階 5 の後、段階 6 より先に AI のセッションで始める**（2026-11-30 にユーザーが決めた。AI 仲間の判断を BT に移してから、段階 6 のアビリティを使う判断を BT の上で作るため） |
 
 ### 決めた設計
 - **「誰が操作するか」と「何ができるか（ロール）」を別の Component に分ける**（2026-11-09 決定）。
@@ -51,7 +51,7 @@
   - **AI 仲間の HP 0 は、その場で戦闘不能**（`AllyComponent::IsIncapacitated`）。止まって `Dead` をアニメに渡し、敵に狙われない。HP が戻れば（蘇生）動き出す。段階 4 から、ダウン・Dead の状態と時間は `LifeStateComponent` が持つ（下の「ダウン・蘇生」）。
 - **ロール**（1-3。`Game/Role.h`）：`enum class Role { Tank, DPS, Support }`（並び順を変えない）、`RoleName` / `RoleDescription`。選んだロールは `GameFlow::playerRole`（UE の GameInstance に当たる）。Play を始めるたびに既定の **DPS** に戻す（`Engine::StartPlay`）。
   - ロール選択の画面は `ScreenUIComponent` の `roleSelect`（オンでボタン1つの代わりに3つのロール。1 / 2 / 3 キー、Enter は今のロール）。
-  - 流れ：Title →(START)→ **RoleSelect** →(ロールを選ぶ)→ Stage →… → Result →(RETRY)→ **RoleSelect**（RETRY でロール選択へ戻る。ユーザーが選んだ）。
+  - 流れ：Title →(START)→ **RoleSelect** →(ロールを選ぶ)→ Stage →… → Result →(RETRY)→ **RoleSelect**（RETRY でロール選択へ戻る。ユーザーが選んだ）。5-5c から Result のボタンは3つ：「もう一度」→ Stage（同じロールのまま）、「ロール選択」→ RoleSelect、「タイトル」→ Title。
 - **3人の配置**（1-4）：ロールの Component は `RoleComponent`（`GetRole()` だけの親）と `TankComponent` / `DPSComponent` / `SupportComponent`。今は中身が無く、保存もしない（Play 開始時に付ける）。`PartySetupComponent`（UE の GameMode に当たる）を Stage の GameRule の Entity に付けておくと、Play の最初のフレームに1回だけ、プレイヤーに選んだロールを付け、残り2ロールの AI 仲間を `allyPrefab`（既定 `Data/Prefabs/Ally.prefab.json`）から作ってプレイヤーの左後ろ・右後ろ（`spawnBack` 2m、`spawnSide` 1.5m）に置き、名前を「Ally (Tank)」のようにする。AI 仲間は Prefab から出す（Scene に置かない）。ユーザーが選んだ。
   - AI 仲間の頭の上に名札（ロールの名前をロールの色で。Tank 青・DPS 橙・Support 緑、戦闘不能は灰色）。ユーザーが選んだ。Prefab が読めないと HUD に `PartySetup: ally prefab not found`。
 - **射撃は共通の処理**（2-1。`Game/WeaponTrace.h/.cpp`）：`TraceShot(ctx, 位置, 向き)`（UE の `LineTraceSingleByChannel`。いちばん手前の当たり＝`ShotHit`。撃った本人・倒れている最中の敵・戦闘不能の味方は素通り）と `ApplyShotDamage(ctx, 当たり, ダメージ)`（UE の `ApplyPointDamage`。味方・HP の無い物には入らない。戻り値はダメージが入ったか）。プレイヤーも AI 仲間もこれで撃つ。
@@ -141,7 +141,7 @@
       - `GameRuleComponent`：負けの理由を覚え、敵の中にボス（`BossComponent`）が出てきたかを数える（`seenBoss`）。決着したフレームに1回だけ `WriteResult` で GameFlow に書く（案内ロボットを探すのもこの1回だけ）。
       - Result の画面：`CLEAR` / `GAME OVER`、負けの理由（「プレイヤーが倒れた」「3人とも戦えなくなった」）、ロール（名札と同じ色）、タイム（分:秒）、`到達 WAVE n / N`（HUD と同じ数え方。ロボットのいない Scene では出さない）、ボスを倒したら金色で「ボス撃破」。
       - 作業用フォルダで確かめたこと：Stage を自動で進めて、クリアの画面と負けの画面（2 か所目で 3 人とも倒れる）を撮った。手で遊ぶ確認・Release は未確認。
-      - 気づいたこと：Result の Scene の真ん中に灰色の立方体（Entity `Enemy3.glb`）があり、文字に重なる。Result のボタンの行き先はまだ `Title`（5-5c で直す）。
+      - 気づいたこと：Result の Scene の真ん中に灰色の立方体（Entity `Enemy3.glb`）があり、文字に重なる。Result のボタンの行き先が `Title` だったのは 5-5c で直した。
     - **5-5b チームの成績**（済み。コミット `86b576b`）：
       - `Game/MatchStats.h`（新規・ヘッダだけ）：`MemberStats`（`kills, damage, healing`）と `MatchStats`（`members[kRoleCount]`＝ロールの番号で引く決まった大きさの配列、`active`、`Reset()`、`ForRole()`）。`GameFlow::stats` に持つ（UE の PlayerState の試合の成績。Scene が変わっても残る）。
       - 0 に戻すのは Stage の始め（`PartySetupComponent` がプレイヤーにロールを付けた直後。RETRY で戻ったときも）。`active` が false（PartySetup の無い Scene）なら数えない・表を出さない。
@@ -150,7 +150,11 @@
       - Result（`ScreenOverlay.cpp` の `DrawTeamStats`）：`到達` の下に表（成績 ／ 倒した数 ／ ダメージ ／ 回復量）。行は Tank / DPS / Support の順でロールの色、プレイヤーの行に `YOU` と明るい帯。数字は右そろえ、回復量が 0 より大きければ緑。表があるときは全体を上に詰め、題名を 48px にする（ボタンがはみ出ないように）。
       - 作業用フォルダで確かめたこと：Stage を自動で最後まで進め、倒した数の合計 20（敵 19＋ボス）、ダメージの合計 2302（全部の敵の HP と同じ＝撃ちすぎた分は入っていない）、回復量は Support だけ。撃った人とロールの対応も記録で確かめた。
       - 制限：受けたダメージ・起こした回数・ダウンした回数は数えない（`MemberStats` に足せば増やせる）。PartySetup の無い Stage を遊ぶと、前の Play の成績が表に出る（今の Stage には PartySetup がある）。
-    - **5-5c ボタン 3 つ**：`ScreenUIComponent` に 2・3 つ目のボタン（文字と行き先）を足す（保存の版 29）。Result は「もう一度（同じロール）」→ Stage、「ロール選択」→ RoleSelect、「タイトル」→ Title。Enter は 1 つ目。
+    - **5-5c ボタン 3 つ**（済み。コミット `05c1590`。版 29）：
+      - `ScreenUIComponent` に `button2Text / button2Scene / button3Text / button3Scene`（保存は版 29 の `uiButton2, uiNext2, uiButton3, uiNext3`。版 28 以前は空のまま読む）。Inspector の ScreenUI の欄に「ボタン 2・3 の文字・Scene」。
+      - `ScreenOverlay.cpp`：文字と Scene の両方が入っているボタンだけを横に並べて真ん中にそろえる（幅は 220px まで、狭ければ縮める）。空なら今までどおり1つ。Enter は並んだ中の1つ目。ロールを選ぶ画面（`roleSelect`）では使わない。
+      - Result の Scene（`ResultUI`）：「もう一度」→ `Stage`、「ロール選択」→ `RoleSelect`、「タイトル」→ `Title`（ユーザーが Inspector で設定）。「もう一度」は Stage へ行くだけで同じロールになる（`GameFlow::playerRole` が残る。既定に戻るのは Play を始めたときだけ）。成績は PartySetup が 0 に戻す。
+      - 作業用フォルダで確かめたこと：3 つのボタンを保存・読み直して残る（日本語も）、版の古い Title.json はボタン1つのまま読める、Result に3つ並ぶ画面。ボタンを押して切り替わるのはユーザーが確かめた。
 - **画面に出すゲームの文字**：「**蘇**」は ImGui の日本語の範囲（`GetGlyphRangesJapanese`）に入っていない（「?」になる。`imgui_draw.cpp` の表で確かめた）。HUD では「起こす」と書く。ほかの漢字も、HUD に新しく使うときは範囲に入っているか確かめる（仲・間・助・待・長・押は入っている）。
 
 ### コードを調べて分かったこと（新しいゲームで効いてくる所）
@@ -461,7 +465,7 @@ Source/Engine/
 | NavBounds | 経路探索のグリッドを作る範囲（5-4c。UE の NavMeshBoundsVolume）。Play の始めに、箱の中で地面を見てグリッドを作る | `halfX, halfY, halfZ, cellSize, maxStep`（保存する。版 28） |
 | Spawner | Prefab から敵をウェーブで湧かせる。`activateAtStop` が 1 以上なら、案内ロボットがその止まる場所に着いたら始まる（5-2） | `prefabPath, waveCount, baseCount, countIncrease, spawnInterval, firstDelay, waveDelay, spawnRadius, activateAtStop`（版 25）。`IsFinished, IsDormant, HasError, ErrorText, CurrentWave, BannerTime` |
 | GameRule | 勝敗判定 → Scene遷移 | `winScene, loseScene, endDelay` |
-| ScreenUI | Title / Result / ロール選択の画面 | `title, subtitle, buttonText, nextScene, showResult, roleSelect`（オンで3つのロールのボタン。1-3b） |
+| ScreenUI | Title / Result / ロール選択の画面 | `title, subtitle, buttonText, nextScene, showResult, roleSelect`（オンで3つのロールのボタン。1-3b）、`button2Text, button2Scene, button3Text, button3Scene`（2・3 つ目のボタン。版 29。5-5c） |
 | PrefabInstance | どの Prefab から作ったか | `path` |
 
 ### 今のゲームの仕様（実装済みの部分。新しい方針は0章）
@@ -470,7 +474,7 @@ Source/Engine/
 - 射撃：ダメージ・連射・装弾数はロールの武器（0章「武器」。今は3ロールとも 34 ダメージの仮の値）。ヒットボックスの頭は倍率（既定2倍）。壁の向こうには当たらない。ヒットボックスが無くHPを持つ物はメッシュで判定。倒れている最中の敵には当たらない。
 - 敵：0.25秒ごとに A* で経路を再計算。攻撃は `attackInterval` ごと。ダメージは、グラフに通知 `Hit` があればその瞬間、無ければ `attackHitDelay` 秒後。HP が 0 になったら `Dead` を立て、`deathDelay` 秒後に `DestroyLater`。
 - NavGrid（Play中）：Play の始め・Scene が変わったときに1回だけ作る。NavBounds があればその箱の範囲で地面を見て作る（海・崖・木・岩を自動で塞ぐ）。無ければ中心 (0,0,0)、セル 1m、60×60 で、塞ぐのは NavObstacle だけ（5-4c）。
-- 流れ：Title →(START)→ RoleSelect →(ロールを選ぶ)→ Stage →(全ウェーブ撃破 or 死亡)→ Result →(RETRY)→ RoleSelect
+- 流れ：Title →(START)→ RoleSelect →(ロールを選ぶ)→ Stage →(全ウェーブ撃破 or 死亡)→ Result →（もう一度 → Stage ／ ロール選択 → RoleSelect ／ タイトル → Title）
 - HUD（ImGui。`ViewportPanel` のオーバーレイ）：照準、ヒットマーカー、左上に「ROLE: …」、左下にプレイヤーの HP、その上に AI 仲間の HP（緑。名前と数値）、上の中央にウェーブとボスの HP バー（5-3。`WaveOverlay.cpp`）、AI 仲間の頭の上に名札、AI 仲間が撃った直後の弾の線（黒い縁＋明るい線。0.08 秒。2-2b）、Support の回復の線（黒い縁＋脈打つ緑。回復している間ずっと。自分を回復しているときは胸に緑の輪。プレイヤーが回復されているときは HP バーの右に「+ HEAL」。2-3b）、右下に弾数（3-3）、AI 仲間の HP の横に弾数・DOWNED・REVIVING・DEAD、ダウンの表示と印（段階 4。0章「ダウン・蘇生」）、案内ロボットの印と「F：ロボットを進める」（5-1。`GuideOverlay.cpp`）。3D の点・線は `project`（点）と `projectSegment`（線。カメラの near の面で切ってから写すので、端がカメラの後ろでも描ける）で画面に写す。ImGui で上に描くので、壁に隠れない。明るい背景でも読めるよう、文字に黒い影を付けている（`shadowText`）
   - クリア条件：全 Spawner が最終ウェーブまで終了、かつ敵が0体（眠っている Spawner は終わっていない扱い。5-2）。HP の無い敵は倒せないので、クリアできなくなる
   - Scene遷移は `GameFlow::requestedScene` に名前を入れる（次のフレームの頭で切り替わる）
@@ -569,7 +573,7 @@ Source/Engine/
 - Environment（ライトとポストプロセスの設定）：`Json/Environment.json`。**Scene を保存（Ctrl+S）したときに一緒に保存**し、起動時に読む。版は `kEnvSchemaLatest = 2`（1 最初 / 2 空の明るさ `skyExposure` と回転 `skyRotation`）。Scene と同じく「その版以降だけ読む」ので、版 1 のファイルは空の2つが既定値（1 / 0）になる。確認用の表示モード（`debugView`）だけは保存しない。
 - Prefab：`Data/Prefabs/<名前>.prefab.json`（Entity 1個ぶん。位置は 0 で保存）
 - アニメーショングラフ：`Data/Anim/<名前>.animgraph.json`（6章）
-- **Scene の schemaVersion は現在 28。** ファイルの版に存在する項目だけを読む方式なので、古いファイルもそのまま読める。
+- **Scene の schemaVersion は現在 29。** ファイルの版に存在する項目だけを読む方式なので、古いファイルもそのまま読める。
 
 | 版 | 追加した項目 |
 |---|---|
@@ -599,6 +603,7 @@ Source/Engine/
 | 26 | 敵の攻撃の値（`oppAtkRange, oppAtkDamage, oppAtkInterval`）と Boss（`hasBoss, bsName`） |
 | 27 | MeshRenderer のサブメッシュごとの当たり判定なし（`mshNoCollision`） |
 | 28 | 経路探索の範囲 NavBounds（`hasNavBounds, nbHalfX, nbHalfY, nbHalfZ, nbCell, nbStep`） |
+| 29 | ScreenUI の2・3つ目のボタン（`uiButton2, uiNext2, uiButton3, uiNext3`） |
 
 - **項目を置き換えたときの読み方（版 16 の例）**：`shSpecPower` は `if (g_loadSchema >= 12 && g_loadSchema <= 15)` で古い版のときだけ読む。`shRoughness` は初期値 −1（ファイルに無かった印）にしておき、`FromDTO` でマイナスなら `RoughnessFromSpecularPower` で換算する。cereal の JSON は名前で探すので、読む順番がファイルの並びと違っても読める。
 - `ShadingMode` は数値で保存している。**並び順を変えない**（増やすときは末尾）。
@@ -749,11 +754,11 @@ Source/Engine/
 
 | 日付 | から | へ | 中身（つなぐ所） | 状況 |
 |---|---|---|---|---|
-| （今は無し） | | | | |
+| 2026-11-30 | ゲーム | AI | **AI Editor を始める**（12章）。最初は AI 仲間（`AllyComponent`）の判断を Behavior Tree に移す計画を立てる：全体の分け方・最初の小さな1歩・`AllyComponent` をどちらのセッションが持つか、をユーザーに出す。今の判断（追従・攻撃・Support の回復・起こしに行く予約・タクティカルリロード・向く順番）と同じ動きを保つ。つなぐ所：`Components/AllyComponent.*`、`LifeStateComponent`（予約・蘇生）、`Game/Weapon`・`Game/WeaponTrace`（撃つ・見えるか）、`Game/Team.h`、`AI/EngineNavGrid`、`Game/MatchStats`（回復量を数えている行は残す） | 依頼済み |
 
-**最優先は 0章のロードマップ**（協力型 PvE のゲーム作り）。段階 1「3人チーム」・2「基本の AI 戦闘」・4「ダウン・蘇生」は済み。段階 3「武器」は仕組みだけ済み（武器の種類と値はキャラのモデルが決まってから）。今は段階 5「ウェーブ・勝敗」（5-1〜5-3、5-4a 当たり判定の BVH・5-4b 当たり判定なし・5-4c NavGrid を島に合わせるは済み。5-4d 島に Stage を置くは済み。5-5a Result の結果の基本・5-5b チームの成績は済み。次は 5-5c ボタン 3 つ。2026-11-30）。各段階はさらに小さく分け、1つずつビルドと動作確認をする。資料の優先度は、ロール選択・チームと AI 仲間が最優先、武器・HP と蘇生・ウェーブ・HUD が高、アビリティが中〜高、敵・ボスと演出が中、AI の集合指示が低〜中（基本の AI ができてから）。
+**最優先は 0章のロードマップ**（協力型 PvE のゲーム作り）。段階 1「3人チーム」・2「基本の AI 戦闘」・4「ダウン・蘇生」・5「ウェーブ・勝敗」（Title から Result まで一周。2026-11-30）は済み。段階 3「武器」は仕組みだけ済み（武器の種類と値はキャラのモデルが決まってから）。**次は AI Editor（AI のセッション。12章）**。段階 6「アビリティ」はその後（2026-11-30 にユーザーが決めた。計画はまだ。始めるときに全体の分け方とユーザーの決めることを出す。エフェクト・音が関わるので、2章「分野をまたぐ作業の引き継ぎ」に沿って分ける）。**AI のセッションが `AllyComponent` を触っている間、ゲームのセッションは `AllyComponent.*` を変えない**（同じファイルを2つのセッションで同時に直さない）。各段階はさらに小さく分け、1つずつビルドと動作確認をする。資料の優先度は、ロール選択・チームと AI 仲間が最優先、武器・HP と蘇生・ウェーブ・HUD が高、アビリティが中〜高、敵・ボスと演出が中、AI の集合指示が低〜中（基本の AI ができてから）。
 
-**AI Editor**（12章）：AI を本格的にするための計画（Blackboard → Pathfinding の確認 → Perception → BT の Runtime → BT のエディタ → Utility AI → EQS → Debugger）。始める時期と、ゲームのロードマップとの順番は未定（12章の最後の「ぶつかる所」を先にユーザーと決める）。
+**AI Editor**（12章）：AI を本格的にするための計画（Blackboard → Pathfinding の確認 → Perception → BT の Runtime → BT のエディタ → Utility AI → EQS → Debugger）。**段階 5 の後、段階 6 より先に始める**（2026-11-30 にユーザーが決めた）。AI のセッションが担当し、AI 仲間から始める（12章の最後の「ぶつかる所」）。
 
 以下はエンジン側の残り（ゲーム作りで必要になったときに取り組む）：
 
