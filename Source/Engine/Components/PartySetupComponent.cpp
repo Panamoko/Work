@@ -54,6 +54,7 @@ namespace uel {
         const Role playerRole = ctx.flow ? ctx.flow->playerRole : kDefaultRole;
         SetRole(*player, playerRole);
         EnsureLifeState(*player);
+        if (ctx.flow) ctx.flow->stats.Reset();      // チームの成績を 0 から数え直す（5-5b。RETRY で Stage に戻ったときも）
 
         // 2) 残りの2つのロールの AI 仲間を、プレイヤーの左後ろ・右後ろに出す（ロールと、ダウン・蘇生の状態も付ける）
         const float yaw = pt->rotationEuler.y * 0.01745329f;    // 度 → ラジアン

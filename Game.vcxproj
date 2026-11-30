@@ -185,6 +185,7 @@
     <ClInclude Include="Source\Engine\Game\GameContext.h" />
     <ClInclude Include="Source\Engine\Game\GameFlow.h" />
     <ClInclude Include="Source\Engine\Game\InputState.h" />
+    <ClInclude Include="Source\Engine\Game\MatchStats.h" />
     <ClInclude Include="Source\Engine\Game\NavBake.h" />
     <ClInclude Include="Source\Engine\Game\Role.h" />
     <ClInclude Include="Source\Engine\Game\Team.h" />

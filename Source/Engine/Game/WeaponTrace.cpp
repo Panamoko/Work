@@ -10,10 +10,13 @@
 #include "Engine/Components/OpponentComponent.h"
 #include "Engine/Components/AllyComponent.h"
 #include "Engine/Components/LifeStateComponent.h"
+#include "Engine/Components/RoleComponent.h"
+#include "Engine/Game/GameFlow.h"
 #include "Engine/Assets/MeshCache.h"
 #include "Engine/Graphics/Mesh.h"
 #include "Engine/Physics/GroundQuery.h"
 #include "Engine/Physics/HitShapes.h"
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -102,7 +105,19 @@ namespace uel {
         auto* hpc = target->GetComponent<HPComponent>();
         if (!hpc) return false;                             // 壁など
 
+        const float before = hpc->hp;
         hpc->hp -= baseDamage * hit.damageMultiplier;       // ダメージ（頭は倍率）
+
+        // チームの成績（5-5b）：敵に入ったダメージと、とどめを、撃った人のロールに足す。
+        // ダメージは残りの HP までしか数えない（撃ちすぎた分・倒れている最中の敵への分は入らない）。
+        // 撃った人のロールは、当たったとき（1発ごと）にだけ調べる。毎フレームは調べない
+        if (ctx.flow && ctx.flow->stats.active && before > 0.0f && GetTeam(*target) == Team::Enemies) {
+            if (const RoleComponent* shooterRole = ctx.self.GetComponent<RoleComponent>()) {
+                MemberStats& ms = ctx.flow->stats.ForRole(shooterRole->GetRole());
+                ms.damage += (std::min)(before, before - hpc->hp);
+                if (hpc->hp <= 0.0f) ++ms.kills;
+            }
+        }
         if (auto* hm = target->GetComponent<MeshRendererComponent>())
             hm->color = { 1.0f, 0.3f, 0.3f, 1.0f };         // 被弾表示（赤み）
         if (auto* sk = target->GetComponent<SkinnedMeshComponent>())

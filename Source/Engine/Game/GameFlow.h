@@ -2,6 +2,7 @@
 #include <string>
 #include <cstdint>
 #include "Engine/Game/Role.h"
+#include "Engine/Game/MatchStats.h"
 
 namespace uel {
     // ゲームオーバーの理由（5-5a。Result の画面に出す）。並び順を変えない（増やすときは末尾）
@@ -27,5 +28,10 @@ namespace uel {
         int         lastStopCount = 0;                  // 止まる場所の数（0 = 案内ロボットのいない Scene。到達の行は出さない）
         bool        lastBossDefeated = false;           // ボスを倒してクリアしたか
         LoseReason  lastLoseReason = LoseReason::None;  // ゲームオーバーの理由（クリアなら None）
+
+        // ---- チームの成績（5-5b）----
+        // Stage の始めに PartySetup が Reset し、撃った・回復したときに数える（ApplyShotDamage と、Player / Ally の回復）。
+        // Result の画面が表にする。どの行がプレイヤーかは lastRole で分かる
+        MatchStats  stats;
     };
 }

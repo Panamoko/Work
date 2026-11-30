@@ -68,6 +68,61 @@ namespace uel {
             return y + 4.0f;
         }
 
+        // 影付きの文字を、決まった位置に書く（表の中身。CenterText と同じ影）
+        void ShadowText(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col, const char* txt)
+        {
+            dl->AddText(font, size, ImVec2(pos.x + 2.0f, pos.y + 2.0f), IM_COL32(0, 0, 0, 190), txt);
+            dl->AddText(font, size, pos, col, txt);
+        }
+
+        // チームの成績の表（5-5b）。y から下へ書き、次に書く高さを返す。
+        // 列：ロール ／ 倒した数 ／ ダメージ ／ 回復量。行は Role の順（Tank / DPS / Support）で、プレイヤーの行に YOU と明るい帯。
+        // 数字は列の右にそろえる。値は GameFlow::stats（数えるのは ApplyShotDamage と回復の処理）
+        float DrawTeamStats(ImDrawList* dl, ImFont* font, const OverlayView& v, const GameFlow& flow, float y)
+        {
+            const float size = 20.0f, rowH = 28.0f;
+            const float colW[4] = { 170.0f, 100.0f, 110.0f, 110.0f };     // 名前の列だけ左そろえ、ほかは右そろえ
+            const float tableW = colW[0] + colW[1] + colW[2] + colW[3];
+            const float left = v.imgPos.x + (v.width - tableW) * 0.5f;
+            const ImU32 gray = IM_COL32(190, 190, 190, 255), white = IM_COL32(235, 235, 235, 255);
+
+            // 右そろえで書く（列の右端から文字の幅を引く）
+            auto rightText = [&](float colRight, float rowY, ImU32 col, const char* txt) {
+                const ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, txt);
+                ShadowText(dl, font, size, ImVec2(colRight - ts.x - 8.0f, rowY), col, txt);
+                };
+            const float c1 = left + colW[0], c2 = c1 + colW[1], c3 = c2 + colW[2], c4 = c3 + colW[3];   // 各列の右端
+
+            // 見出しの行
+            ShadowText(dl, font, size, ImVec2(left + 8.0f, y), gray, u8"成績");
+            rightText(c2, y, gray, u8"倒した数");
+            rightText(c3, y, gray, u8"ダメージ");
+            rightText(c4, y, gray, u8"回復量");
+            y += rowH;
+            dl->AddLine(ImVec2(left, y - 4.0f), ImVec2(left + tableW, y - 4.0f), IM_COL32(255, 255, 255, 90), 1.0f);
+
+            char buf[32];
+            for (int r = 0; r < kRoleCount; ++r) {
+                const Role role = (Role)r;
+                const MemberStats& ms = flow.stats.ForRole(role);
+                const bool you = (role == flow.lastRole);
+                // 帯：読みやすさのために全部の行へ薄い黒、プレイヤーの行は少し明るく
+                dl->AddRectFilled(ImVec2(left, y - 2.0f), ImVec2(left + tableW, y + rowH - 4.0f),
+                    you ? IM_COL32(255, 255, 255, 40) : IM_COL32(0, 0, 0, 70));
+
+                snprintf(buf, sizeof(buf), you ? "%s  YOU" : "%s", RoleName(role));
+                ShadowText(dl, font, size, ImVec2(left + 8.0f, y), RoleColor(role), buf);
+                snprintf(buf, sizeof(buf), "%d", ms.kills);
+                rightText(c2, y, white, buf);
+                snprintf(buf, sizeof(buf), "%d", (int)(ms.damage + 0.5f));
+                rightText(c3, y, white, buf);
+                snprintf(buf, sizeof(buf), "%d", (int)(ms.healing + 0.5f));
+                rightText(c4, y, ms.healing > 0.0f ? IM_COL32(120, 230, 140, 255) : white, buf);
+                y += rowH;
+            }
+            return y + 6.0f;
+        }
+
     } // namespace
 
     void DrawScreenUI(ImDrawList* dl, World& world, GameFlow& flow, const OverlayView& v)
@@ -82,10 +137,13 @@ namespace uel {
             dl->AddRectFilled(imgPos, ImVec2(imgPos.x + viewWidth, imgPos.y + viewHeight), IM_COL32(0, 0, 0, 110));
             ImFont* font = ImGui::GetFont();
 
-            float y = imgPos.y + viewHeight * 0.28f;
-            if (ui->showResult && !flow.lastResult.empty()) y = imgPos.y + viewHeight * 0.18f;   // Result は行が多いので少し上から
-            CenterText(dl, font, v, ui->title.c_str(), 56.0f, y, IM_COL32(255, 255, 255, 255)); y += 72.0f;
-            if (ui->showResult && !flow.lastResult.empty()) y = DrawResult(dl, font, v, flow, y);
+            // Result は行が多いので上から書く。成績の表もあるときは、さらに上から・題名を少し小さく（ボタンが画面の下にはみ出ないように）
+            const bool result = ui->showResult && !flow.lastResult.empty();
+            const bool table = result && flow.stats.active;
+            float y = imgPos.y + viewHeight * (table ? 0.06f : result ? 0.18f : 0.28f);
+            CenterText(dl, font, v, ui->title.c_str(), table ? 48.0f : 56.0f, y, IM_COL32(255, 255, 255, 255)); y += table ? 60.0f : 72.0f;
+            if (result) y = DrawResult(dl, font, v, flow, y);
+            if (table)  y = DrawTeamStats(dl, font, v, flow, y);
             if (!ui->subtitle.empty()) { CenterText(dl, font, v, ui->subtitle.c_str(), 22.0f, y, IM_COL32(200, 200, 200, 255)); y += 40.0f; }
 
             if (ui->roleSelect && !ui->nextScene.empty()) {

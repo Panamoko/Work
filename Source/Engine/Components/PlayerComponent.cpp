@@ -1,5 +1,6 @@
 ﻿#include "Engine/Components/PlayerComponent.h"
 #include "Engine/Game/GameContext.h"
+#include "Engine/Game/GameFlow.h"
 #include "Engine/Game/InputState.h"
 #include "Engine/Scene/World.h"
 #include "Engine/Components/TransformComponent.h"
@@ -231,7 +232,10 @@ namespace uel {
                 healTargetId = EntityId{};
             }
             else {
+                const float before = hhp->hp;
                 hhp->hp = (std::min)(hhp->maxHp, hhp->hp + support->healPerSecond * dt);   // 満タンを超えない
+                if (ctx.flow && ctx.flow->stats.active && hhp->hp > before)                // チームの成績：実際に増えた HP（5-5b）
+                    ctx.flow->stats.ForRole(support->GetRole()).healing += hhp->hp - before;
                 healTo = HealPoint(*ht, *htt);
             }
         }

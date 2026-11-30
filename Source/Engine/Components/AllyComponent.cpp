@@ -1,5 +1,6 @@
 ﻿#include "Engine/Components/AllyComponent.h"
 #include "Engine/Game/GameContext.h"
+#include "Engine/Game/GameFlow.h"
 #include "Engine/Game/Team.h"
 #include "Engine/Game/WeaponTrace.h"
 #include "Engine/Game/Weapon.h"
@@ -441,8 +442,12 @@ namespace uel {
             // 起こしている：撃たない・回復しない
         }
         else if (healTarget && support) {
-            if (auto* hhp = healTarget->GetComponent<HPComponent>())
+            if (auto* hhp = healTarget->GetComponent<HPComponent>()) {
+                const float before = hhp->hp;
                 hhp->hp = (std::min)(hhp->maxHp, hhp->hp + support->healPerSecond * dt);
+                if (ctx.flow && ctx.flow->stats.active && hhp->hp > before)                // チームの成績：実際に増えた HP（5-5b）
+                    ctx.flow->stats.ForRole(support->GetRole()).healing += hhp->hp - before;
+            }
             healFrom = { t->position.x, t->position.y + aimHeight * t->scale.y, t->position.z };     // 動いた後の位置
             if (ht) healTo = AimPoint(*healTarget, *ht);
             else    healTo = AimPoint(self, *t);                                                    // 自分を回復：自分の胴体
