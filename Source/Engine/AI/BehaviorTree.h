@@ -267,6 +267,10 @@ namespace uel {
         const std::string& Name() const { return name; }
         void SetName(std::string n) { name = std::move(n); }
 
+        // 読み込んだファイルのパス（AI-7a。LoadBehaviorTree が入れる。C++ で組んだ木は空）。エディタが「動いている木はどのファイルか」を出す
+        const std::string& SourcePath() const { return sourcePath; }
+        void SetSourcePath(std::string p) { sourcePath = std::move(p); }
+
         // 作ってあるノードを根にする（読み込み・エディタ用。AI-6）
         void SetRootNode(std::unique_ptr<BTNode> node) { root = std::move(node); finalized = false; }
 
@@ -299,6 +303,7 @@ namespace uel {
         void Visit(BTNode& node, int depth);
 
         std::string                   name;
+        std::string                   sourcePath;
         Blackboard                    blackboardTemplate;
         std::unique_ptr<BTNode>       root;
         std::vector<const BTNode*>    nodes;        // 前順

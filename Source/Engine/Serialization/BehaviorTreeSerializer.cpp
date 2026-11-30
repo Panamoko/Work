@@ -440,6 +440,7 @@ namespace uel {
         std::string why;
         std::shared_ptr<BehaviorTree> tree = BehaviorTreeFromJson(json, &why);
         if (!tree && error) *error = path + ": " + why;
+        if (tree) tree->SetSourcePath(path);        // どのファイルから読んだか（エディタが出す。AI-7a）
         return tree;
     }
 

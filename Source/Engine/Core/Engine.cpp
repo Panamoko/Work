@@ -12,6 +12,7 @@
 #include "Engine/Systems/AnimationSystem.h"
 #include "Engine/Assets/SkinnedModelCache.h"
 #include "Engine/Editor/AnimGraphPanel.h"
+#include "Engine/Editor/BehaviorTreeEditor.h"
 #include "Engine/Components/SkinnedMeshComponent.h"
 
 #include <filesystem>
@@ -226,6 +227,7 @@ namespace uel {
             DrawEnvironmentPanel(lighting, postSettings);
             DrawAnimationEditorPanel(world, selected, graphics->GetDevice());
             DrawAnimGraphPanel(aw, selected, mode == EditorMode::Play, graphics->GetDevice());
+            DrawBehaviorTreePanel(aw, mode == EditorMode::Play);                 // AI の Behavior Tree（AI-7a。Play 中は Play 用の World の AI 仲間を見る）
             DrawNavGridPanel(world);
             // Prefab が Apply されたら、全Sceneの同じPrefabのインスタンスへ反映
             std::string refreshed = ConsumePrefabRefreshRequest();
