@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "Engine/Components/Component.h"
 #include "Engine/Scene/EntityId.h"
 #include "Engine/Game/Weapon.h"
@@ -9,75 +9,84 @@
 #include <vector>
 
 namespace uel {
-    class BTTask_AllyLegacyUpdate;
+    class Entity;
     class BTService_AllyFindReviveTarget;
     class BTService_AllyFindTarget;
     class BTService_AllyFindHealTarget;
+    class BTService_AllyWeaponUpkeep;
+    class BTTask_AllyMoveToRevive;
+    class BTTask_AllyFollow;
+    class BTTask_AllyRevive;
+    class BTTask_AllyHeal;
+    class BTTask_AllyShoot;
 
-    // AI ���Ԃ́u���v�iUE �� AIController �ɓ�����j�B�ǂ̃��[���ł����ʂ̔��f�������ɏ����B
-    // �u�����ł��邩�v�i����E�A�r���e�B�j�́A���[���� Component�iTank / DPS / Support�j�����B
+    // 「すぐ選び直して」と頼む相手の Service（AI-6）。木の中の番号は、木を受け取ったときに種類の名前で探して覚える
+    // （ファイルの木で Service の順番が変わっても動く。木に無ければ頼んでも何も起きない）
+    enum class AllySearch : int { Revive, Target, Heal, Count };
+
+    // AI 仲間（UE の AIController ＋ Pawn の動く部分に当たる）。どのロールでも共通。
+    // 「何ができるか」（武器・アビリティ）は、ロールの Component（Tank / DPS / Support）が持つ。
     //
-    // ���ł��邱�ƁF
-    //   �Ǐ]�F�v���C���[���o�H�T���Œǂ������A�߂��܂ŗ�����~�܂�i1-1�j�B
-    //   �퓬�s�\�FHP �� 0 �ɂȂ�����A���̏�Ŏ~�܂��ē|���i1-2c�j�B�i�K 4 �Łu�_�E���i�h����҂j�v�ɒu��������B
-    //   �U���F�˒��̒��̂����΂�߂��G��I�сA�����Ă���Ό��B�ǂ������Ȃ���ł����i2-2�j�B
-    //         ����̓��[���̕���i�_���[�W�E���e���E�����[�h�E�e�̐��j���A�v���C���[�Ɠ����֐��iGame/Weapon�j�Ō��i3-5�j�B
-    //         AI �̑��ł́u���Ԋu�̉����v�Ɓu�_���̂���v�𑫂��āA�v���C���[��菭���キ����B
-    //   �����[�h�F�e���؂ꂽ�玩���ŁB�G�����Ȃ��Ԃɒe�� 1/4 �ȉ��Ȃ�A��ɋl�ߑւ���i�^�N�e�B�J�������[�h�B3-5�j�B
-    //   �񕜁FSupportComponent ���t���Ă���΁AHP �̊������Ⴂ�����i�������܂ށj����łȂ��ŉ񕜂���B�񕜒��͌����Ȃ��i2-3�j�B
-    //   �h���F�_�E�����������i�v���C���[���j������΁A�Ǐ]�E�񕜂���ɋ삯����ċN�����B2�l�� AI ����������֍s���Ȃ��悤�A
-    //         ����� LifeStateComponent �ɗ\�񂵂Ă���������i4-3�j�B�N�����Ă���Ԃ͌����Ȃ��E�񕜂��Ȃ��B
-    // �܂��������ƁF�댯������邱�Ɓi�G�̂��΂ł��N�����ɍs���j�A�����₷���ʒu�E�񕜂��₷���ʒu�֓������ƁA�ǂƂ̓����蔻��i�o�H�����Ŕ�����j�B
+    // 今できること：
+    //   追従：プレイヤーを経路探索で追いかけ、近くまで来たら止まる（1-1）。
+    //   戦闘不能：HP が 0 になったら、その場で止まって倒れる（1-2c・段階 4）。
+    //   攻撃：射程の中のいちばん近い敵を選び、見えていれば撃つ。追いかけながらでも撃つ（2-2）。
+    //         武器はロールの武器（ダメージ・装弾数・リロード・弾の数）を、プレイヤーと同じ関数（Game/Weapon）で撃つ（3-5）。
+    //         AI の側では「撃つ間隔の下限」と「狙いのずれ」を足して、プレイヤーより少し弱くする。
+    //   リロード：弾が切れたら自動で。敵がいない間に弾が 1/4 以下なら、先に詰め替える（タクティカルリロード。3-5）。
+    //   回復：SupportComponent が付いていれば、HP の割合が低い味方（自分も含む）を線でつないで回復する。回復中は撃たない（2-3）。
+    //   蘇生：ダウンした味方（プレイヤーも）がいれば、追従・回復より先に駆け寄って起こす。2人の AI が同じ相手へ行かないよう、
+    //         相手の LifeStateComponent に予約してから向かう（4-3）。起こしている間は撃たない・回復しない。駆け寄る間は撃つ。
+    // まだ無いこと：危険を避けること（敵のそばでも起こしに行く）、撃ちやすい位置・回復しやすい位置へ動くこと、壁との当たり判定（経路だけで避ける）。
     //
-    // Behavior Tree �ֈڂ��r���iCLAUDE.md 12�́uAI ���Ԃ̔��f�� BT �Ɉڂ��v��v�j�B
-    //   AI-1�F���f�͍��܂łǂ��肱�̃t�@�C���� Update�B���߂����ʁi�ǂ�����E�_���G�E�񕜂̑���E�N��������E�퓬�s�\���j���A
-    //         �t���[���̍Ō�� Blackboard �ɂ������iWriteBlackboard�j�BAIDebugOverlay�iF3�j���������ʂ̉E��ɏo���B
-    //   AI-2�FUpdate �� Behavior Tree�iAI/AllyBehavior �̖؁j��1�t���[�������������B�؂̒��� Task�iBTTask_AllyLegacyUpdate�j���A
-    //         AI-1 �܂ł� Update �̒��g�iLegacyUpdate�j���܂邲�ƌĂԁB�����͍��܂łƓ����B
-    //   AI-3�F�u�����I�ԁv�i�N��������E�_���G�E�񕜂̑���j���A�؂� Root �� Service�iAI/AllyServices�j�Ɉڂ����B
-    //         Service �� Blackboard �ɏ����ALegacyUpdate �̓t���[���̍ŏ��� Blackboard ����ǂށB���肪�܂��g���邩�̊m���߁i�y���j��
-    //         ���t���[�� LegacyUpdate ���s���A�g���Ȃ��Ȃ�����u���̃t���[���ɂ����I�ђ����āv�� Service �ɗ��ށiRequestSearch�j�B
-    //   AI-4�EAI-5�F�u�����v�u���E�񕜁E�N�����v�� Task �Ɏ��o���B
+    // 判断は Behavior Tree（AI/AllyBehavior の木。CLAUDE.md 12章「AI 仲間の判断を BT に移す計画」。AI-1〜AI-5 で移した）：
+    //   Service（AI/AllyServices）が相手を選んで Blackboard に書き、Task（AI/AllyTasks・AI/AllyHandTasks）が Blackboard を読んで
+    //   動く・起こす・回復する・撃つ。ここ（AllyComponent）に残るのは、木の外の仕事（UE で AIController・Pawn が持つ仕事）：
+    //   ・木より先：戦闘不能の切り替わり（戦闘不能の間は木を止める＝UE の StopLogic、起き上がったら根からやり直す）、
+    //     追う相手（プレイヤー）を探す、Blackboard の相手がまだ使えるかの確かめ（RefreshBlackboard）
+    //   ・Task から呼ばれる体の動き：経路に沿って動く（MoveAlongPath。UE の PathFollowingComponent）、地面と重力（StepLocomotion。
+    //     UE の CharacterMovementComponent）、武器の取り出し（CurrentWeapon）
+    //   ・木の後：HUD に出す値、アニメーションのパラメータ（FinishFrame）
     class AllyComponent : public Component {
     public:
         std::unique_ptr<Component> Clone() const override { return std::make_unique<AllyComponent>(*this); }
         void Update(GameContext& ctx) override;
 
-        // ---- �Ǐ]�̐ݒ� ----
-        float moveSpeed = 4.5f;         // �v���C���[�i4.0�j��菭���������āA������Ă��ǂ�����悤�ɂ���
-        float followDistance = 3.0f;    // �ǂ������Ă���ԁA�����܂ŋ߂Â�����~�܂�
-        float resumeDistance = 4.5f;    // �~�܂��Ă���ԁA������藣�ꂽ�瓮���o���i�~�܂鋗���Ƃ̍��ŁA�����E�~�܂���J��Ԃ��Ȃ��j
-        float repathInterval = 0.5f;    // �o�H���v�Z�������Ԋu�i�b�j
+        // ---- 追従の設定 ----
+        float moveSpeed = 4.5f;         // プレイヤー（4.0）より少し速くして、離されても追いつけるようにする
+        float followDistance = 3.0f;    // 追いかけている間、ここまで近づいたら止まる
+        float resumeDistance = 4.5f;    // 止まっている間、ここより離れたら動き出す（止まる距離との差で、動く・止まるを繰り返さない）
+        float repathInterval = 0.5f;    // 経路を計算し直す間隔（秒）
 
-        // ---- �U���̐ݒ�iAI �̌������B����̒l�̓��[���̕���̕\��Game/Weapon ������B3-5�j----
-        float attackRange = 25.0f;      // ���̋����im�B�����j���߂��G������_���i����̎˒��Ƃ͕ʁBAI ���킢���n�߂鋗���j
-        float attackInterval = 0.8f;    // ���Ԋu�̉����i�b�j�B����̊Ԋu�Ƃ���́A�x���ق��Ō��iAI ���v���C���[��葬�������Ȃ��悤�Ɂj
-        float aimSpread = 2.0f;         // �_���̂���i�x�j�B����̂���̑O�ɁA�_�����������̊p�x�̉~�̒��ł��炷�iAI �̘r�O�j
-        float aimHeight = 1.6f;         // ���ʒu�̍����i��������B�v���C���[�̖ڂ̍����Ɠ����j
-        float searchInterval = 0.3f;    // �_���G�E�񕜂̑���E�N���������I�ђ����Ԋu�i�b�j�BAI-3 ���� BT �� Service �̊Ԋu
-        float reactionTime = 0.3f;      // �V�����G��I��ł���A�ŏ��Ɍ��܂ł̎��ԁi�b�B�������u�ԂɌ����Ȃ��j
+        // ---- 攻撃の設定（AI の撃ち方。武器の値はロールの武器の表＝Game/Weapon から取る。3-5）----
+        float attackRange = 25.0f;      // この距離（m。水平）より近い敵だけを狙う（武器の射程とは別。AI が戦いを始める距離）
+        float attackInterval = 0.8f;    // 撃つ間隔の下限（秒）。武器の間隔とこれの、遅いほうで撃つ（AI がプレイヤーより速く撃たないように）
+        float aimSpread = 2.0f;         // 狙いのずれ（度）。武器のずれの前に、狙う向きをこの角度の円の中でずらす（AI の腕前）
+        float aimHeight = 1.6f;         // 撃つ位置の高さ（足元から。プレイヤーの目の高さと同じ）
+        float searchInterval = 0.3f;    // 狙う敵・回復の相手・起こす相手を選び直す間隔（秒）。AI-3 から BT の Service の間隔
+        float reactionTime = 0.3f;      // 新しい敵を選んでから、最初に撃つまでの時間（秒。見つけた瞬間に撃たない）
 
-        // �A�j���[�V�����O���t�ɓn���p�����[�^�̖��O�iPlayer / Opponent �Ɠ������O�j
-        static constexpr const char* kAnimSpeed = "Speed";      // Float  �F���܂̈ړ��̑����im/s�j�B�~�܂��Ă���� 0
-        static constexpr const char* kAnimDead = "Dead";        // Bool   �F�퓬�s�\�iHP 0�j�BHP ���߂�܂� true �̂܂�
-        static constexpr const char* kAnimAttack = "Attack";    // Trigger�F������
-        static constexpr const char* kAnimHeal = "Heal";        // Bool   �F�񕜂̐����Ȃ��ł���i�O���t�ɖ�����Ή������Ȃ��j
-        static constexpr const char* kAnimRevive = "Revive";    // Bool   �F�_�E�������������N�����Ă���i�O���t�ɖ�����Ή������Ȃ��B4-3�j
-        static constexpr const char* kAnimDowned = "Downed";    // Bool   �F�_�E�����i�h����҂��Ă���BDead �������� true�B4-4�j
+        // アニメーショングラフに渡すパラメータの名前（Player / Opponent と同じ名前）
+        static constexpr const char* kAnimSpeed = "Speed";      // Float  ：いまの移動の速さ（m/s）。止まっていれば 0
+        static constexpr const char* kAnimDead = "Dead";        // Bool   ：戦闘不能（HP 0）。HP が戻るまで true のまま
+        static constexpr const char* kAnimAttack = "Attack";    // Trigger：撃った
+        static constexpr const char* kAnimHeal = "Heal";        // Bool   ：回復の線をつないでいる（グラフに無ければ何もしない）
+        static constexpr const char* kAnimRevive = "Revive";    // Bool   ：ダウンした味方を起こしている（グラフに無ければ何もしない。4-3）
+        static constexpr const char* kAnimDowned = "Downed";    // Bool   ：ダウン中（蘇生を待っている。Dead も同時に true。4-4）
 
-        // HP �� 0 �ŁA�퓬�s�\���i�����Ȃ��B�����Ȃ��B�G�ɑ_���Ȃ��B�v���C���[�̒e���~�߂Ȃ��j
+        // HP が 0 で、戦闘不能か（動かない。撃たない。敵に狙われない。プレイヤーの弾を止めない）
         bool IsIncapacitated() const { return incapacitated; }
 
-        // ���_���Ă���G�i���� = �_���Ă��Ȃ��j
+        // 今狙っている敵（無効 = 狙っていない）
         EntityId GetTarget() const { return targetId; }
 
-        // �Ō�Ɍ������e�̐��iHUD �ŕ`�����߁B2-2b�j�BGetShotTime() �� 0 ���傫���Ԃ����\������
+        // 最後に撃った弾の線（HUD で描くため。2-2b）。GetShotTime() が 0 より大きい間だけ表示する
         const DirectX::XMFLOAT3& GetShotFrom() const { return shotFrom; }
         const DirectX::XMFLOAT3& GetShotTo() const { return shotTo; }
         float GetShotTime() const { return shotTime; }
 
-        // �񕜁iSupport �̂Ƃ������B2-3�j�B�񕜂��Ă���ԁA���̗��[�iHUD �ŕ`�����߁B2-3b�j
-        // �h���i4-3�j�F�N�����Ɍ������Ă���E�N�����Ă��鑊��i���� = ���Ȃ��j�ƁA�����̏�ŋN�����Ă��邩
+        // 回復（Support のときだけ。2-3）。回復している間、線の両端（HUD で描くため。2-3b）
+        // 蘇生（4-3）：起こしに向かっている・起こしている相手（無効 = いない）と、今その場で起こしているか
         EntityId GetReviveTarget() const { return reviveTargetId; }
         bool IsReviving() const { return reviving; }
 
@@ -86,84 +95,110 @@ namespace uel {
         const DirectX::XMFLOAT3& GetHealFrom() const { return healFrom; }
         const DirectX::XMFLOAT3& GetHealTo() const { return healTo; }
 
-        // ����i3-5�BHUD �ɏo���l�j�F�}�K�W���̎c��A���e���A�����[�h����
+        // 武器（3-5。HUD に出す値）：マガジンの残り、装弾数、リロード中か
         int  GetAmmo() const { return hudAmmo; }
         int  GetMagazineSize() const { return hudMagazine; }
         bool IsReloading() const { return hudReloading; }
 
-        // Blackboard�iAI-1�j�F���� AI �̔��f�̌��ʁB�\���iAIDebugOverlay�j�ƁAAI-2 ����� Behavior Tree ���ǂ�
+        // Blackboard（AI-1）：この AI の判断の材料と結果。表示（AIDebugOverlay）と Behavior Tree が読む
         const Blackboard& GetBlackboard() const { return blackboard; }
 
-        // Behavior Tree �̓����Ă����ԁiAI-2�j�B�\���iAIDebugOverlay�j���A�ǂ̃m�[�h�������Ă��邩��ǂ�
+        // Behavior Tree の動いている状態（AI-2）。表示（AIDebugOverlay）が、どのノードが動いているかを読む
         const BTInstance& GetBehavior() const { return behavior; }
 
-        // Blackboard �̃L�[�̖��O�iUE �ł悭�g�����O�ɍ��킹���j
-        static constexpr const char* kBBLeader = "Leader";                  // Entity�F�ǂ������鑊��i�v���C���[�j
-        static constexpr const char* kBBTarget = "TargetActor";             // Entity�F�_���Ă���G
-        static constexpr const char* kBBHealTarget = "HealTarget";          // Entity�F�񕜂��Ă��閡���i�����̂��Ƃ�����j
-        static constexpr const char* kBBReviveTarget = "ReviveTarget";      // Entity�F�N�����Ɍ������Ă���E�N�����Ă��閡��
-        static constexpr const char* kBBIncapacitated = "Incapacitated";    // Bool  �F�퓬�s�\�iHP 0�j
+        // Blackboard のキーの名前（UE でよく使う名前に合わせた）
+        static constexpr const char* kBBLeader = "Leader";                  // Entity：追いかける相手（プレイヤー）
+        static constexpr const char* kBBTarget = "TargetActor";             // Entity：狙っている敵
+        static constexpr const char* kBBHealTarget = "HealTarget";          // Entity：回復している味方（自分のこともある）
+        static constexpr const char* kBBReviveTarget = "ReviveTarget";      // Entity：起こしに向かっている・起こしている味方
+        static constexpr const char* kBBIncapacitated = "Incapacitated";    // Bool  ：戦闘不能（HP 0）
 
     private:
-        // Blackboard�iAI-1�j�B�ŏ��� Update ��1�񂾂��A�؂̃L�[�̈ꗗ�iBlackboardTemplate�j���R�s�[���č��A�ԍ����o����
-        // �i���t���[�����O�ŒT���Ȃ��j
+        // Blackboard（AI-1）。最初の Update で1回だけ、木のキーの一覧（BlackboardTemplate）をコピーして作り、番号を覚える
+        // （毎フレーム名前で探さない）。InitBlackboard は Service の番号（searchService）も探して覚える（AI-6）
         Blackboard    blackboard;
         BlackboardKey bbLeader, bbTarget, bbHealTarget, bbReviveTarget, bbIncapacitated;
         void InitBlackboard(const BehaviorTree& tree);
-        void WriteBlackboard();
 
-        // Behavior Tree�iAI-2�j�B�؂� AI ���Ԃ̑S���ŋ��p���A�����ɂ͓����Ă����Ԃ��������iUE �� BehaviorTreeComponent�j
+        // Behavior Tree（AI-2）。木は AI 仲間の全員で共用し、ここには動いている状態だけを持つ（UE の BehaviorTreeComponent）
         BTInstance behavior;
-        // AI-1 �܂ł� Update �̒��g�iAI-3 �Łu�����I�ԁv�𔲂����c��j�B�؂̒��� Task�iBTTask_AllyLegacyUpdate�j�������Ă�
-        friend class BTTask_AllyLegacyUpdate;
-        void LegacyUpdate(GameContext& ctx);
-        // �����I�� Service�iAI-3�j�B�I�񂾂Ƃ��̌�Еt���i�o�H����蒼���E�\���鎞�ԁE�����Ȃ������G���o����j�ŁA���̒l�𒼐ڕς���B
-        // AI-4�EAI-5 �ňړ��ƍU���� Task �ɂȂ�����A���� Task �� memory �Ɉڂ��āA�����͏���
+
+        // ---- 木の外の仕事 ----
+        // 木より先に毎フレーム行うこと（AI-4）：戦闘不能の切り替わり、追う相手を探す、Blackboard の相手がまだ使えるかの確かめ
+        void RefreshBlackboard(GameContext& ctx);
+        // 木の後に毎フレーム行うこと（AI-5）：HUD に出す値、アニメーションのパラメータ、HUD 用に Blackboard の相手を覚える
+        void FinishFrame(GameContext& ctx);
+        // 「すぐ選び直して」と Service に頼む（相手が使えなくなったとき）。木より先に頼めば、そのフレームのうちに選び直す
+        void RequestSearch(AllySearch search);
+        int searchService[static_cast<int>(AllySearch::Count)] = { -1, -1, -1 };    // 木の中の Service の番号（-1 = 木に無い）
+
+        // ---- 木のノード（AI/AllyServices・AI/AllyTasks・AI/AllyHandTasks）がこの AI の体の値を直接使う ----
+        // （UE で Task が OwnerComp から AIController・Pawn を取り出して使うのと同じ。経路など、ノードの memory に置けない値はここに持つ）
         friend class BTService_AllyFindReviveTarget;
         friend class BTService_AllyFindTarget;
         friend class BTService_AllyFindHealTarget;
-        // �u���̃t���[���ɂ����I�ђ����āv�� Service �ɗ��ށi���肪�g���Ȃ��Ȃ����Ƃ��BAI-2 �܂ł͒T���Ԋu�̎c��� 0 �ɂ��Ă����j
-        void RequestSearch(int serviceSlot);
+        friend class BTService_AllyWeaponUpkeep;
+        friend class BTTask_AllyMoveToRevive;
+        friend class BTTask_AllyFollow;
+        friend class BTTask_AllyRevive;
+        friend class BTTask_AllyHeal;
+        friend class BTTask_AllyShoot;
 
-        // ---- ���s���̏�ԁi�ۑ����Ȃ��j----
-        EntityId leader;                            // �ǂ������鑊��i�v���C���[�j�B���t���[�� World ��T���Ȃ��悤�Ɋo���Ă���
-        std::vector<DirectX::XMFLOAT3> path;        // ���̌o�H�i�}�X�̒��S�̕��сj
-        size_t   wpIndex = 0;                       // ���Ɍ������_
+        // 経路に沿って goal へ動き、最後に地面と重力をかける（UE の PathFollowingComponent ＋ CharacterMovementComponent）。
+        // stopDist まで近づいたら止まり、goDist より離れたら動き出す（境目で動く・止まるを繰り返さない）。止まっている間は face のほうを向く。
+        // 動く Task が1フレームに1回呼ぶ（動く相手がいないときは StepLocomotion だけを呼ぶ）
+        void MoveAlongPath(GameContext& ctx, const DirectX::XMFLOAT3& goal, float stopDist, float goDist, const DirectX::XMFLOAT3& face);
+        // 地面と重力（UE の CharacterMovementComponent の落下と着地）。横に動いたとき・空中にいるときだけ地面を調べる
+        void StepLocomotion(GameContext& ctx);
+        // 撃つまでの時間・弾の線の残り時間を減らし、敵のいない時間を数える（毎フレーム。戦闘不能の間も）
+        void TickAttackTimers(float dt, bool hasTarget);
+        // 今の武器：ロールの Component があればロールの武器（値は表、状態はロールの Component）、無ければ既定の武器
+        const WeaponStats& CurrentWeapon(Entity& self, WeaponState*& outState);
+
+        // ---- 実行中の状態（保存しない）----
+        DirectX::XMFLOAT3 frameStartPos{ 0.0f, 0.0f, 0.0f };   // このフレームの最初の位置（横に動いたかを地面の判定で見る）
+        float    movedSpeed = 0.0f;                 // このフレームに動いた速さ（アニメの Speed。動く Task が書く）
+        bool     firedThisFrame = false;            // このフレームに撃った（アニメの Attack。撃つ Task が書く）
+        bool     revivingThisFrame = false;         // このフレームに起こした（アニメの Revive・HUD。起こす Task が書く）
+
+        EntityId leader;                            // 追いかける相手（プレイヤー）。毎フレーム World を探さないように覚えておく
+        std::vector<DirectX::XMFLOAT3> path;        // 今の経路（マスの中心の並び）
+        size_t   wpIndex = 0;                       // 次に向かう点
         float    repathTimer = 0.0f;
-        DirectX::XMFLOAT3 pathGoal{ 0.0f, 0.0f, 0.0f };    // ���̌o�H��������Ƃ��̑���̈ʒu
-        bool     following = false;                 // ���ǂ������Ă���i�����Ă���j
-        bool     grounded = false;                  // �n�ʂɗ����Ă���i�~�܂��ė����Ă���Ԃ́A�n�ʂ𒲂ג����Ȃ��j
+        DirectX::XMFLOAT3 pathGoal{ 0.0f, 0.0f, 0.0f };    // 今の経路を作ったときの相手の位置
+        bool     following = false;                 // 今追いかけている（動いている）
+        bool     grounded = false;                  // 地面に立っている（止まって立っている間は、地面を調べ直さない）
         float    velY = 0.0f;
-        bool     incapacitated = false;             // �퓬�s�\�iHP 0�j�B�ς�����t���[�������A�j���� Dead ������
+        bool     incapacitated = false;             // 戦闘不能（HP 0）。変わったフレームだけアニメの Dead を書く
 
-        // �U��
-        EntityId targetId;                          // ���_���Ă���G�iService �� Blackboard �ɏ������l���A�t���[���̍ŏ��ɓǂށBAI-3�j
-        EntityId blockedId;                         // �����O�Ɍ����Ȃ������G�i�ǂ□���̌������j�BblockedTimer �̊Ԃ͑I�΂Ȃ�
-        float    blockedTimer = 0.0f;               // blockedId ����₩��O���Ă����c�莞��
-        float    attackTimer = 0.0f;                // AI �̑��ŁA���Ɍ��Ă�܂ł̎c�莞�ԁi���Ԋu�̉����E�\���鎞�ԁE�����ւ��j
-        float    idleTime = 0.0f;                   // �_���G�����Ȃ��Ȃ��Ă���̎��ԁi�^�N�e�B�J�������[�h�̔��f�Ɏg���j
-        std::uint32_t rng = 0;                      // �_���̂���Ɏg�������̏�ԁi0 = �܂�������߂Ă��Ȃ��j
-        DirectX::XMFLOAT3 shotFrom{ 0.0f, 0.0f, 0.0f };    // �Ō�Ɍ������e�̐��̎n�܂�
-        DirectX::XMFLOAT3 shotTo{ 0.0f, 0.0f, 0.0f };      // �Ō�Ɍ������e�̐��̏I���i�����������B�O�ꂽ��˒��̐�j
-        float    shotTime = 0.0f;                   // �e�̐����o���Ă����c�莞��
+        // 攻撃
+        EntityId targetId;                          // 今狙っている敵（HUD 用。木の後に Blackboard から読む）
+        EntityId blockedId;                         // 少し前に見えなかった敵（壁や味方の向こう）。blockedTimer の間は選ばない
+        float    blockedTimer = 0.0f;               // blockedId を候補から外しておく残り時間
+        float    attackTimer = 0.0f;                // AI の側で、次に撃てるまでの残り時間（撃つ間隔の下限・構える時間・持ち替え）
+        float    idleTime = 0.0f;                   // 狙う敵がいなくなってからの時間（タクティカルリロードの判断に使う）
+        std::uint32_t rng = 0;                      // 狙いのずれに使う乱数の状態（0 = まだ種を決めていない）
+        DirectX::XMFLOAT3 shotFrom{ 0.0f, 0.0f, 0.0f };    // 最後に撃った弾の線の始まり
+        DirectX::XMFLOAT3 shotTo{ 0.0f, 0.0f, 0.0f };      // 最後に撃った弾の線の終わり（当たった所。外れたら射程の先）
+        float    shotTime = 0.0f;                   // 弾の線を出しておく残り時間
 
-        // ����i3-5�j
-        WeaponState fallbackWeapon;                 // ���[���̖����Ƃ��Ɏg������̏�ԁi���[��������΁A���[���� Component �� weaponState ���g���j
-        int      hudAmmo = 0;                       // HUD �ɏo���l�i���t���[���̍Ō�Ɋo����j
+        // 武器（3-5）
+        WeaponState fallbackWeapon;                 // ロールの無いときに使う武器の状態（ロールがあれば、ロールの Component の weaponState を使う）
+        int      hudAmmo = 0;                       // HUD に出す値（毎フレームの最後に覚える）
         int      hudMagazine = 0;
         bool     hudReloading = false;
 
-        // ��
-        EntityId healTargetId;                      // ���񕜂��Ă��閡���i���� = �񕜂��Ă��Ȃ��B�����̂��Ƃ�����BBlackboard ����ǂށj
+        // 回復
+        EntityId healTargetId;                      // 今回復している味方（HUD 用。木の後に Blackboard から読む。自分のこともある）
 
-        // �h���i4-3�j
-        EntityId reviveTargetId;                    // �N�����Ɍ������Ă���E�N�����Ă��閡���i�\�񂵂Ă��鑊��BBlackboard ����ǂށj
-        bool     reviving = false;                  // �����̏�ŋN�����Ă���iHUD �p�j
-        bool     reviveAnim = false;                // �A�j���ɓn���� Revive �̒l�i�ς�����Ƃ����������j
-        bool     downedAnim = false;                // �A�j���ɓn���� Downed �̒l�i�ς�����Ƃ����������B4-4�j
-        bool     healAnim = false;                  // �A�j���ɓn���� Heal �̒l�i�ς�����Ƃ����������j
-        DirectX::XMFLOAT3 healFrom{ 0.0f, 0.0f, 0.0f };    // �񕜂̐��̎n�܂�i�����j
-        DirectX::XMFLOAT3 healTo{ 0.0f, 0.0f, 0.0f };      // �񕜂̐��̏I���i����̓��̂̐^�񒆁j
+        // 蘇生（4-3）
+        EntityId reviveTargetId;                    // 起こしに向かっている・起こしている味方（HUD 用。木の後に Blackboard から読む）
+        bool     reviving = false;                  // 今その場で起こしている（HUD 用）
+        bool     reviveAnim = false;                // アニメに渡した Revive の値（変わったときだけ書く）
+        bool     downedAnim = false;                // アニメに渡した Downed の値（変わったときだけ書く。4-4）
+        bool     healAnim = false;                  // アニメに渡した Heal の値（変わったときだけ書く）
+        DirectX::XMFLOAT3 healFrom{ 0.0f, 0.0f, 0.0f };    // 回復の線の始まり（自分）
+        DirectX::XMFLOAT3 healTo{ 0.0f, 0.0f, 0.0f };      // 回復の線の終わり（相手の胴体の真ん中）
     };
 
 } // namespace uel

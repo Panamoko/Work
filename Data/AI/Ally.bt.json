@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "name": "Ally",
+  "blackboard": [
+    {
+      "name": "Leader",
+      "type": "Entity"
+    },
+    {
+      "name": "TargetActor",
+      "type": "Entity"
+    },
+    {
+      "name": "HealTarget",
+      "type": "Entity"
+    },
+    {
+      "name": "ReviveTarget",
+      "type": "Entity"
+    },
+    {
+      "name": "Incapacitated",
+      "type": "Bool"
+    }
+  ],
+  "root": {
+    "type": "SimpleParallel",
+    "name": "Root",
+    "props": {
+      "finishMode": "Immediate"
+    },
+    "services": [
+      {
+        "type": "AllyFindReviveTarget",
+        "name": "FindReviveTarget",
+        "interval": 0.3,
+        "props": {
+          "reviveKey": "ReviveTarget"
+        }
+      },
+      {
+        "type": "AllyFindTarget",
+        "name": "FindTarget",
+        "interval": 0.3,
+        "props": {
+          "targetKey": "TargetActor"
+        }
+      },
+      {
+        "type": "AllyFindHealTarget",
+        "name": "FindHealTarget",
+        "interval": 0.3,
+        "props": {
+          "healKey": "HealTarget",
+          "reviveKey": "ReviveTarget"
+        }
+      }
+    ],
+    "children": [
+      {
+        "type": "Selector",
+        "name": "Move",
+        "props": {},
+        "children": [
+          {
+            "type": "AllyMoveToRevive",
+            "name": "GoRevive",
+            "props": {
+              "reviveKey": "ReviveTarget"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "ReviveTarget is set",
+                "abort": "Both",
+                "inverse": false,
+                "props": {
+                  "key": "ReviveTarget",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          },
+          {
+            "type": "AllyFollow",
+            "name": "Follow",
+            "props": {
+              "leaderKey": "Leader",
+              "targetKey": "TargetActor",
+              "healKey": "HealTarget"
+            }
+          }
+        ]
+      },
+      {
+        "type": "Selector",
+        "name": "Hands",
+        "props": {},
+        "services": [
+          {
+            "type": "AllyWeaponUpkeep",
+            "name": "WeaponUpkeep",
+            "interval": 0.0,
+            "props": {
+              "targetKey": "TargetActor"
+            }
+          }
+        ],
+        "children": [
+          {
+            "type": "AllyRevive",
+            "name": "Revive",
+            "props": {
+              "reviveKey": "ReviveTarget"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "ReviveTarget is set",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "key": "ReviveTarget",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          },
+          {
+            "type": "AllyHeal",
+            "name": "Heal",
+            "props": {
+              "healKey": "HealTarget"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "HealTarget is set",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "key": "HealTarget",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          },
+          {
+            "type": "AllyShoot",
+            "name": "Shoot",
+            "props": {
+              "targetKey": "TargetActor"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "TargetActor is set",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "key": "TargetActor",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

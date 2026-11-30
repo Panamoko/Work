@@ -39,7 +39,7 @@ namespace uel {
     //   ・根が Success / Failure で終わったら、次のフレームに根からやり直す（UE と同じく、木はくり返し動く）。
     enum class BTStatus : std::uint8_t { Success, Failure, Running };
 
-    // Decorator の「条件が変わったら何を止めるか」（UE の Observer Aborts）。並び順を変えない（AI-6 で保存に使う）
+    // Decorator の「条件が変わったら何を止めるか」（UE の Observer Aborts）。ファイルには名前（BTAbortModeName）で書く
     //   None          ：止めない（入るときに1回だけ調べる）
     //   Self          ：この Decorator の付いた枝が動いている間に条件が成り立たなくなったら、その枝を止める
     //   LowerPriority ：Selector の中で、後ろの（優先度の低い）子が動いている間に条件が成り立ったら、それを止めてこの枝に入る
@@ -69,11 +69,41 @@ namespace uel {
         bool     IsActive(const BTNode& child) const;
     };
 
+    // ---- ノードの設定値の一覧（AI-6。UE の UPROPERTY によるリフレクションの小さい版）----
+    // ノード・Decorator・Service は、自分の設定値を VisitProperties でこの Visitor に1つずつ見せる。
+    // 保存（Serialization/BehaviorTreeSerializer）・読み込み・エディタ（AI-7）が同じ一覧を使うので、設定値を足すときは
+    // VisitProperties に1行足すだけでよい（保存の形を別に書かない）。
+    // 見せた値は Visitor が読み書きする（保存のときは読むだけ、読み込みのときは書き換える）。
+    class BTPropertyVisitor {
+    public:
+        virtual ~BTPropertyVisitor() = default;
+        virtual void Float(const char* name, float& value) = 0;
+        virtual void Int(const char* name, int& value) = 0;
+        virtual void Bool(const char* name, bool& value) = 0;
+        // 列挙：ファイルには名前（names[value]）で書く。並び順を変えても古いファイルが読める
+        virtual void Enum(const char* name, int& value, const char* const* names, int count) = 0;
+        // Blackboard のキー：ファイルにはキーの名前で書く。読み込むときは、その木の Blackboard の一覧から番号を引く。
+        // allowedTypes は使えるキーの型（1 << BlackboardKeyType の和。0 ならどの型でもよい）。違う型のキーならエラー
+        virtual void Key(const char* name, BlackboardKey& key, unsigned allowedTypes) = 0;
+    };
+
+    // 列挙を Enum で見せるための手伝い（enum class の値を int に直して渡す）
+    template <class E, int N>
+    void VisitEnum(BTPropertyVisitor& v, const char* name, E& value, const char* const (&names)[N])
+    {
+        int i = static_cast<int>(value);
+        v.Enum(name, i, names, N);
+        if (i >= 0 && i < N) value = static_cast<E>(i);
+    }
+
+    // Blackboard のキーの型を、Key の allowedTypes の形にする（例：BTKeyType(BlackboardKeyType::Entity)）
+    constexpr unsigned BTKeyType(BlackboardKeyType t) { return 1u << static_cast<unsigned>(t); }
+
     // ---- Decorator（UE の UBTDecorator）：ノードに入ってよいかの条件 ----
     // 状態を持たない（memory 無し）。条件は CalculateRawCondition に書き、inverse で反対にできる
     class BTDecorator {
     public:
-        BTDecorator(std::string name, BTAbortMode abortMode = BTAbortMode::None, bool inverse = false)
+        explicit BTDecorator(std::string name = {}, BTAbortMode abortMode = BTAbortMode::None, bool inverse = false)
             : name(std::move(name)), abortMode(abortMode), inverse(inverse) {
         }
         virtual ~BTDecorator() = default;
@@ -81,7 +111,14 @@ namespace uel {
         const std::string& Name() const { return name; }
         BTAbortMode AbortMode() const { return abortMode; }
         bool IsInversed() const { return inverse; }
-        virtual const char* TypeName() const = 0;       // 種類の名前（AI-6 で保存に使う。変えない）
+        virtual const char* TypeName() const = 0;       // 種類の名前（保存に使う。変えない）
+
+        // 木を作るとき・読み込むときだけ使う（Finalize の後は変えない）
+        void SetName(std::string n) { name = std::move(n); }
+        void SetAbortMode(BTAbortMode m) { abortMode = m; }
+        void SetInversed(bool b) { inverse = b; }
+        // この種類だけの設定値（AI-6）。名前・止め方・反対にするかは、全部の Decorator に共通なので保存する側が扱う
+        virtual void VisitProperties(BTPropertyVisitor& v) { (void)v; }
 
         bool Evaluate(const BTContext& ctx) const { return CalculateRawCondition(ctx) != inverse; }
         bool AbortsSelf() const { return abortMode == BTAbortMode::Self || abortMode == BTAbortMode::Both; }
@@ -100,13 +137,19 @@ namespace uel {
     // 入った瞬間に OnBecomeRelevant → TickService、その後 interval ごとに TickService、出るときに OnCeaseRelevant
     class BTService {
     public:
-        BTService(std::string name, float interval) : name(std::move(name)), interval(interval) {}
+        explicit BTService(std::string name = {}, float interval = 0.5f) : name(std::move(name)), interval(interval) {}
         virtual ~BTService() = default;
 
         const std::string& Name() const { return name; }
         float Interval() const { return interval; }
         int Index() const { return index; }             // 木の中の番号（Finalize で決まる）
-        virtual const char* TypeName() const = 0;
+        virtual const char* TypeName() const = 0;       // 種類の名前（保存に使う。変えない）
+
+        // 木を作るとき・読み込むときだけ使う（Finalize の後は変えない）
+        void SetName(std::string n) { name = std::move(n); }
+        void SetInterval(float seconds) { interval = seconds; }
+        // この種類だけの設定値（AI-6）。名前と間隔は、全部の Service に共通なので保存する側が扱う
+        virtual void VisitProperties(BTPropertyVisitor& v) { (void)v; }
 
         virtual std::uint32_t MemorySize() const { return 0; }
         virtual void InitMemory(std::uint8_t* mem) const { (void)mem; }
@@ -130,13 +173,18 @@ namespace uel {
     // ---- ノード（UE の UBTNode）----
     class BTNode {
     public:
-        explicit BTNode(std::string name) : name(std::move(name)) {}
+        explicit BTNode(std::string name = {}) : name(std::move(name)) {}
         virtual ~BTNode() = default;
         BTNode(const BTNode&) = delete;
         BTNode& operator=(const BTNode&) = delete;
 
         const std::string& Name() const { return name; }
-        virtual const char* TypeName() const = 0;       // 種類の名前（AI-6 で保存に使う。変えない）
+        virtual const char* TypeName() const = 0;       // 種類の名前（保存に使う。変えない）
+
+        // 木を作るとき・読み込むときだけ使う（Finalize の後は変えない）
+        void SetName(std::string n) { name = std::move(n); }
+        // この種類だけの設定値（AI-6）。名前・子・Decorator・Service は、全部のノードに共通なので保存する側が扱う
+        virtual void VisitProperties(BTPropertyVisitor& v) { (void)v; }
 
         // 木を作るときに付け足す（Finalize の後は変えない）。続けて書けるように自分を返す
         BTNode& AddDecorator(std::unique_ptr<BTDecorator> decorator);
@@ -197,6 +245,8 @@ namespace uel {
             AddChildNode(std::move(node));
             return ref;
         }
+        // 作ってあるノードを子にする（読み込み・エディタ用。AI-6）
+        BTNode& AddChild(std::unique_ptr<BTNode> child) { return AddChildNode(std::move(child)); }
     };
 
     // 実際の行動（UE の UBTTaskNode）。子は持たない。OnEnter（UE の ExecuteTask）・OnTick（TickTask）・OnAbort（AbortTask）を書く
@@ -207,14 +257,18 @@ namespace uel {
 
     // ---- 木のアセット（UE の UBehaviorTree ＋ 使う Blackboard のキーの一覧＝UBlackboardData）----
     // 作り方：BehaviorTree tree("名前") → BlackboardTemplate() にキーを登録 → SetRoot<T>(...) で根を作って子を足す → Finalize()
-    // AI-6 で、ファイル（Data/AI/<名前>.bt.json）から作れるようにする
+    // ファイル（Data/AI/<名前>.bt.json）からも作れる（AI-6。Serialization/BehaviorTreeSerializer）
     class BehaviorTree {
     public:
-        explicit BehaviorTree(std::string name) : name(std::move(name)) {}
+        explicit BehaviorTree(std::string name = {}) : name(std::move(name)) {}
         BehaviorTree(const BehaviorTree&) = delete;
         BehaviorTree& operator=(const BehaviorTree&) = delete;
 
         const std::string& Name() const { return name; }
+        void SetName(std::string n) { name = std::move(n); }
+
+        // 作ってあるノードを根にする（読み込み・エディタ用。AI-6）
+        void SetRootNode(std::unique_ptr<BTNode> node) { root = std::move(node); finalized = false; }
 
         // この木が使う Blackboard のキーの一覧（UE の BlackboardData アセット）。AI ごとの Blackboard は、これをコピーして作る。
         // だからどの AI でもキーの番号が同じになり、Decorator・Service・Task は、作るときに引いた番号（BlackboardKey）をそのまま使える

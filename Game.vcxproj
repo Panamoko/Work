@@ -127,10 +127,13 @@
     <ClInclude Include="External\ImGuizmo\ImSequencer.h" />
     <ClInclude Include="External\SphereCast\Include\SphereCast.h" />
     <ClInclude Include="Source\Engine\AI\AllyBehavior.h" />
+    <ClInclude Include="Source\Engine\AI\AllyHandTasks.h" />
     <ClInclude Include="Source\Engine\AI\AllyQueries.h" />
     <ClInclude Include="Source\Engine\AI\AllyServices.h" />
+    <ClInclude Include="Source\Engine\AI\AllyTasks.h" />
     <ClInclude Include="Source\Engine\AI\BehaviorTree.h" />
     <ClInclude Include="Source\Engine\AI\Blackboard.h" />
+    <ClInclude Include="Source\Engine\AI\BTNodeRegistry.h" />
     <ClInclude Include="Source\Engine\AI\BTNodes.h" />
     <ClInclude Include="Source\Engine\AI\EngineNavGrid.h" />
     <ClInclude Include="Source\Engine\Animation\AnimAimOffset.h" />
@@ -223,6 +226,7 @@
     <ClInclude Include="Source\Engine\Scene\EntityId.h" />
     <ClInclude Include="Source\Engine\Scene\World.h" />
     <ClInclude Include="Source\Engine\Serialization\AnimGraphSerializer.h" />
+    <ClInclude Include="Source\Engine\Serialization\BehaviorTreeSerializer.h" />
     <ClInclude Include="Source\Engine\Serialization\StageSerializer.h" />
     <ClInclude Include="Source\Engine\Systems\AnimationSystem.h" />
     <ClInclude Include="Source\Engine\Systems\RenderSystem.h" />
@@ -240,10 +244,13 @@
     <ClCompile Include="External\ImGuizmo\ImSequencer.cpp" />
     <ClCompile Include="External\Tracy\TracyClient.cpp" />
     <ClCompile Include="Source\Engine\AI\AllyBehavior.cpp" />
+    <ClCompile Include="Source\Engine\AI\AllyHandTasks.cpp" />
     <ClCompile Include="Source\Engine\AI\AllyQueries.cpp" />
     <ClCompile Include="Source\Engine\AI\AllyServices.cpp" />
+    <ClCompile Include="Source\Engine\AI\AllyTasks.cpp" />
     <ClCompile Include="Source\Engine\AI\BehaviorTree.cpp" />
     <ClCompile Include="Source\Engine\AI\Blackboard.cpp" />
+    <ClCompile Include="Source\Engine\AI\BTNodeRegistry.cpp" />
     <ClCompile Include="Source\Engine\AI\BTNodes.cpp" />
     <ClCompile Include="Source\Engine\AI\EngineNavGrid.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimBlendSpaceNode.cpp" />
@@ -302,6 +309,7 @@
     <ClCompile Include="Source\Engine\Platform\Window.cpp" />
     <ClCompile Include="Source\Engine\Scene\World.cpp" />
     <ClCompile Include="Source\Engine\Serialization\AnimGraphSerializer.cpp" />
+    <ClCompile Include="Source\Engine\Serialization\BehaviorTreeSerializer.cpp" />
     <ClCompile Include="Source\Engine\Serialization\StageSerializer.cpp" />
     <ClCompile Include="Source\Engine\Systems\AnimationSystem.cpp" />
     <ClCompile Include="Source\Engine\Systems\RenderSystem.cpp" />

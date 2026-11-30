@@ -9,7 +9,7 @@ namespace uel {
     class SupportComponent;
 
     // AI 仲間が周りを調べる関数（AI-3）。AI-2 までは AllyComponent.cpp の中にあった物を、中身を変えずに移した。
-    // BT の Service（AI/AllyServices。相手を選ぶ）と Task（今は AllyComponent の LegacyUpdate。相手がまだ使えるかを毎フレーム確かめる）の
+    // BT の Service（AI/AllyServices。相手を選ぶ）と Task（AI/AllyTasks・AI/AllyHandTasks）と、木より先の確かめ（AllyComponent::RefreshBlackboard）の
     // 両方が使うので、1か所にまとめた。
     namespace allyai {
 
@@ -21,6 +21,10 @@ namespace uel {
         constexpr float kHealSwitchMargin = 0.2f;
         // 起こしに行く相手を探す距離（m。水平。4-3）
         constexpr float kReviveSearchRange = 40.0f;
+        // 起こしに行くとき、相手にここ（m）まで近づいたら止まる（4-3。起こせる距離 2m より内側。AI-4 で AllyComponent.cpp から移した）
+        constexpr float kReviveReach = 1.2f;
+        // 起こせる距離（m。水平。プレイヤーと同じ 2m。4-3。AI-5 で AllyComponent.cpp から移した）
+        constexpr float kReviveRange = 2.0f;
 
         // XZ 平面での距離（高さの違いは見ない）
         float DistXZ(const DirectX::XMFLOAT3& a, const DirectX::XMFLOAT3& b);

@@ -58,7 +58,7 @@ namespace uel {
             ally->following = false;
             ally->path.clear();
             // 起こしに行く間は止めていた回復を、このフレームのうちに探す（回復の Service はこの後に動く）
-            ctx.instance.ScheduleServiceTick(static_cast<int>(AllyServiceSlot::FindHealTarget), 0.0f);
+            ally->RequestSearch(AllySearch::Heal);
         }
 
         Entity* found = FindDownedToRevive(ctx.game, self, t->position, kReviveSearchRange);
@@ -68,6 +68,9 @@ namespace uel {
             ally->following = true;             // すぐ向かう（経路もすぐ作り直す）
             ally->repathTimer = 0.0f;
             ally->path.clear();
+            // 起こしに行く間は回復しない。回復の Service（この後に動く）に、このフレームのうちに今の回復をやめてもらう（AI-4。
+            // AI-2 までも、起こす相手が決まったフレームに回復をやめていた）
+            ally->RequestSearch(AllySearch::Heal);
         }
     }
 
@@ -118,9 +121,16 @@ namespace uel {
         Entity& self = ctx.game.self;
         const SupportComponent* support = self.GetComponent<SupportComponent>();
         if (!support) return;
-        // 起こしに行く間は回復しない（蘇生が先）。回復をやめるのは Task が毎フレーム行う
+        // 起こしに行く間は回復しない（蘇生が先）。今回復していれば、やめて攻撃に持ち替える
+        // （起こす相手がこのフレームに決まったとき。それより後のフレームは、木より先の確かめ＝RefreshBlackboard がやめさせる）
         const EntityId revive = ctx.blackboard.GetEntity(reviveKey);
-        if (revive.IsValid() && ctx.game.world.Get(revive)) return;
+        if (revive.IsValid() && ctx.game.world.Get(revive)) {
+            if (ctx.blackboard.GetEntity(healKey).IsValid()) {
+                ctx.blackboard.SetEntity(healKey, EntityId{});
+                ally->attackTimer = (std::max)(ally->attackTimer, ally->reactionTime);
+            }
+            return;
+        }
         const XMFLOAT3 muzzle = Muzzle(*ally, *t);
 
         // 今の相手：続けられない（満タン・届かない・戦闘不能）なら外す。線が壁でさえぎられたら外す

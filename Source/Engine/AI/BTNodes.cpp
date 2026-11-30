@@ -1,6 +1,7 @@
 #include "Engine/AI/BTNodes.h"
 #include "Engine/Game/GameContext.h"
 #include "Engine/Scene/World.h"
+#include "Engine/AI/BTNodeRegistry.h"
 
 namespace uel {
     namespace {
@@ -114,6 +115,33 @@ namespace uel {
         Memory& m = Mem<Memory>(mem);
         m.left -= ctx.dt;
         return (m.left <= 0.0f) ? BTStatus::Success : BTStatus::Running;
+    }
+
+    // ---- 設定値（AI-6）----
+    namespace {
+        const char* const kFinishModeNames[] = { "Immediate", "Delayed" };     // BTParallelFinishMode の順
+        const char* const kQueryNames[] = { "IsSet", "IsNotSet" };              // BTBlackboardQuery の順
+    }
+
+    void BTSimpleParallel::VisitProperties(BTPropertyVisitor& v)
+    {
+        VisitEnum(v, "finishMode", finishMode, kFinishModeNames);
+    }
+
+    void BTDecorator_Blackboard::VisitProperties(BTPropertyVisitor& v)
+    {
+        v.Key("key", key, 0u);                  // どの型のキーでもよい
+        VisitEnum(v, "query", query, kQueryNames);
+    }
+
+    // 基本のノードを登録する（AI-6）。種類の名前は各クラスの TypeName() から取る
+    void RegisterBuiltinBTNodes(BTNodeRegistry& registry)
+    {
+        registry.RegisterNode<BTSelector>(u8"Selector：前の子から試し、最初に成功した子を使う");
+        registry.RegisterNode<BTSequence>(u8"Sequence：子を順に動かし、全部成功なら成功");
+        registry.RegisterNode<BTSimpleParallel>(u8"SimpleParallel：メインと後ろの枝を並べて動かす");
+        registry.RegisterNode<BTTask_Wait>(u8"Wait：決まった時間待つ");
+        registry.RegisterDecorator<BTDecorator_Blackboard>(u8"Blackboard：キーに値が入っているか");
     }
 
 } // namespace uel

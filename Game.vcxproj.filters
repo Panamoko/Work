@@ -413,6 +413,18 @@
     <ClInclude Include="Source\Engine\AI\AllyQueries.h">
       <Filter>Source\Engine\AI</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\AI\AllyTasks.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\AI\AllyHandTasks.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\AI\BTNodeRegistry.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Serialization\BehaviorTreeSerializer.h">
+      <Filter>Source\Engine\Serialization</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="External\imgui-docking\imgui.cpp">
@@ -645,6 +657,18 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\AI\AllyQueries.cpp">
       <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\AllyTasks.cpp">
+      <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\AllyHandTasks.cpp">
+      <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\BTNodeRegistry.cpp">
+      <Filter>Source\Engine\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Serialization\BehaviorTreeSerializer.cpp">
+      <Filter>Source\Engine\Serialization</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

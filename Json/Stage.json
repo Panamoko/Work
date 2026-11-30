@@ -1,5 +1,5 @@
 {
-    "schemaVersion": 28,
+    "schemaVersion": 29,
     "entities": [
         {
             "name": "Camera",
@@ -155,7 +155,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Entity",
@@ -311,7 +315,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Player",
@@ -467,7 +475,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "GameRule",
@@ -623,19 +635,23 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "GuideRobot",
             "transform": {
                 "position": {
-                    "x": 0.0,
+                    "x": -17.16933250427246,
                     "y": 0.0,
-                    "z": 0.0
+                    "z": -16.444683074951173
                 },
                 "rotationEuler": {
                     "x": 0.0,
-                    "y": 0.0,
+                    "y": -0.0,
                     "z": 0.0
                 },
                 "scale": {
@@ -779,15 +795,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 00",
             "transform": {
                 "position": {
-                    "x": -10.800000190734864,
+                    "x": -16.423095703125,
                     "y": 0.0,
-                    "z": -12.800000190734864
+                    "z": -20.290645599365236
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -935,15 +955,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 01",
             "transform": {
                 "position": {
-                    "x": -14.300000190734864,
+                    "x": -20.09736442565918,
                     "y": 0.009999999776482582,
-                    "z": -19.799999237060548
+                    "z": -27.460609436035158
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -1091,15 +1115,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 02",
             "transform": {
                 "position": {
-                    "x": -15.800000190734864,
+                    "x": -16.040332794189454,
                     "y": 0.30000001192092898,
-                    "z": -27.799999237060548
+                    "z": -36.978797912597659
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -1247,15 +1275,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 03 STOP 1",
             "transform": {
                 "position": {
-                    "x": -13.800000190734864,
+                    "x": -16.562057495117189,
                     "y": 0.009999999776482582,
-                    "z": -43.79999923706055
+                    "z": -46.09321212768555
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -1403,15 +1435,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 04",
             "transform": {
                 "position": {
-                    "x": -25.799999237060548,
+                    "x": -24.756298065185548,
                     "y": 0.0,
-                    "z": -61.79999923706055
+                    "z": -63.90456771850586
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -1559,15 +1595,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 05 STOP 2",
             "transform": {
                 "position": {
-                    "x": -41.29999923706055,
+                    "x": -44.71662139892578,
                     "y": 5.039999961853027,
-                    "z": -68.30000305175781
+                    "z": -67.67249298095703
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -1715,7 +1755,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 06",
@@ -1871,15 +1915,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 07",
             "transform": {
                 "position": {
-                    "x": -50.29999923706055,
-                    "y": 6.380000114440918,
-                    "z": -79.30000305175781
+                    "x": -45.55390548706055,
+                    "y": 5.418740272521973,
+                    "z": -80.3349838256836
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -2027,15 +2075,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 08",
             "transform": {
                 "position": {
-                    "x": -61.79999923706055,
-                    "y": 8.890000343322754,
-                    "z": -86.30000305175781
+                    "x": -55.197261810302737,
+                    "y": 7.916696071624756,
+                    "z": -80.793212890625
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -2183,15 +2235,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 09",
             "transform": {
                 "position": {
-                    "x": -63.79999923706055,
+                    "x": -64.87064361572266,
                     "y": 9.069999694824219,
-                    "z": -92.30000305175781
+                    "z": -64.99794006347656
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -2339,15 +2395,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 10",
             "transform": {
                 "position": {
-                    "x": -65.30000305175781,
+                    "x": -69.75070190429688,
                     "y": 9.079999923706055,
-                    "z": -92.80000305175781
+                    "z": -67.46762084960938
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -2495,15 +2555,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 11",
             "transform": {
                 "position": {
-                    "x": -70.80000305175781,
+                    "x": -73.51273345947266,
                     "y": 10.0,
-                    "z": -91.80000305175781
+                    "z": -73.89392852783203
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -2651,15 +2715,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 12",
             "transform": {
                 "position": {
-                    "x": -73.30000305175781,
+                    "x": -77.42971801757813,
                     "y": 10.0,
-                    "z": -89.80000305175781
+                    "z": -76.79853057861328
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -2807,15 +2875,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 13",
             "transform": {
                 "position": {
-                    "x": -78.30000305175781,
+                    "x": -81.49449157714844,
                     "y": 10.0,
-                    "z": -90.30000305175781
+                    "z": -79.29218292236328
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -2963,15 +3035,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 14 STOP 3",
             "transform": {
                 "position": {
-                    "x": -79.80000305175781,
+                    "x": -83.6541519165039,
                     "y": 10.0,
-                    "z": -91.80000305175781
+                    "z": -80.62632751464844
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -3119,15 +3195,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 15",
             "transform": {
                 "position": {
-                    "x": -89.30000305175781,
+                    "x": -85.18168640136719,
                     "y": 10.0,
-                    "z": -75.80000305175781
+                    "z": -81.440185546875
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -3275,15 +3355,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 16",
             "transform": {
                 "position": {
-                    "x": -91.80000305175781,
+                    "x": -86.62479400634766,
                     "y": 10.0,
-                    "z": -75.30000305175781
+                    "z": -82.65279388427735
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -3431,15 +3515,19 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Guide 17 STOP 4 (Boss)",
             "transform": {
                 "position": {
-                    "x": -92.80000305175781,
+                    "x": -88.10981750488281,
                     "y": 10.0,
-                    "z": -75.30000305175781
+                    "z": -83.72811889648438
                 },
                 "rotationEuler": {
                     "x": 0.0,
@@ -3587,7 +3675,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Spawner 1",
@@ -3743,7 +3835,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Spawner 2",
@@ -3899,7 +3995,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Spawner 3",
@@ -4055,7 +4155,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Spawner 4 (Boss)",
@@ -4211,7 +4315,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "MP_Island2.glb",
@@ -11132,7 +11240,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 50.0,
             "nbCell": 1.0,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         },
         {
             "name": "Entity",
@@ -11288,7 +11400,11 @@
             "nbHalfY": 10.0,
             "nbHalfZ": 57.0,
             "nbCell": 0.5,
-            "nbStep": 1.0
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": ""
         }
     ]
 }
