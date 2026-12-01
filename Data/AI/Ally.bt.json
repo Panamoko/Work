@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "Ally",
   "blackboard": [
     {
@@ -26,6 +26,8 @@
   "root": {
     "type": "SimpleParallel",
     "name": "Root",
+    "x": 395.0,
+    "y": -22.0,
     "props": {
       "finishMode": "Immediate"
     },
@@ -60,11 +62,15 @@
       {
         "type": "Selector",
         "name": "Move",
+        "x": 174.5,
+        "y": 192.0,
         "props": {},
         "children": [
           {
             "type": "AllyMoveToRevive",
             "name": "GoRevive",
+            "x": 0.0,
+            "y": 312.0,
             "props": {
               "reviveKey": "ReviveTarget"
             },
@@ -84,6 +90,8 @@
           {
             "type": "AllyFollow",
             "name": "Follow",
+            "x": 349.0,
+            "y": 312.0,
             "props": {
               "leaderKey": "Leader",
               "targetKey": "TargetActor",
@@ -95,6 +103,8 @@
       {
         "type": "Selector",
         "name": "Hands",
+        "x": 740.5,
+        "y": 192.0,
         "props": {},
         "services": [
           {
@@ -108,27 +118,10 @@
         ],
         "children": [
           {
-            "type": "AllyRevive",
-            "name": "Revive",
-            "props": {
-              "reviveKey": "ReviveTarget"
-            },
-            "decorators": [
-              {
-                "type": "Blackboard",
-                "name": "ReviveTarget is set",
-                "abort": "None",
-                "inverse": false,
-                "props": {
-                  "key": "ReviveTarget",
-                  "query": "IsSet"
-                }
-              }
-            ]
-          },
-          {
             "type": "AllyHeal",
             "name": "Heal",
+            "x": 528.0,
+            "y": 344.0,
             "props": {
               "healKey": "HealTarget"
             },
@@ -146,8 +139,31 @@
             ]
           },
           {
+            "type": "AllyRevive",
+            "name": "Revive",
+            "x": 784.0,
+            "y": 377.0,
+            "props": {
+              "reviveKey": "ReviveTarget"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "ReviveTarget is set",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "key": "ReviveTarget",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          },
+          {
             "type": "AllyShoot",
             "name": "Shoot",
+            "x": 1058.0,
+            "y": 340.0,
             "props": {
               "targetKey": "TargetActor"
             },

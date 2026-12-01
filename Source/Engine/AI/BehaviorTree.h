@@ -202,6 +202,15 @@ namespace uel {
         int Index() const { return index; }             // 木の中の番号（根から順＝前順。Finalize で決まる）
         int Depth() const { return depth; }             // 根が 0
 
+        // エディタ上の箱の位置（AI-7b。グラフ上の左上。ファイルの版 2 から保存する。動かすときには使わない）
+        bool  HasEditorPos() const { return hasEditorPos; }
+        float EditorX() const { return editorX; }
+        float EditorY() const { return editorY; }
+        void  SetEditorPos(float x, float y) { editorX = x; editorY = y; hasEditorPos = true; }
+        // 子を、エディタ上の左右の位置（x）の順に並べ替える（UE と同じく、左の子から実行する）。並びが変わったら true。
+        // 呼んだ後は BehaviorTree::Finalize をし直す（番号が変わる）
+        bool  SortChildrenByEditorX();
+
     protected:
         // ノードの memory（AI ごとの値）。使うノードは MemorySize と InitMemory を書く
         virtual std::uint32_t MemorySize() const { return 0; }
@@ -232,6 +241,8 @@ namespace uel {
         int           index = -1;
         int           depth = 0;
         std::uint32_t memOffset = 0;
+        float         editorX = 0.0f, editorY = 0.0f;
+        bool          hasEditorPos = false;
     };
 
     // 子を持つノードの親（UE の UBTCompositeNode）。Add<T>(...) で子を作って足し、その子を返す（続けて木を組める）
@@ -295,6 +306,8 @@ namespace uel {
         const BTNode* Root() const { return root.get(); }
         int NodeCount() const { return static_cast<int>(nodes.size()); }
         const BTNode& NodeAt(int i) const { return *nodes[i]; }          // 前順（表示はこの順に並べると木の形になる）
+        // エディタだけが使う：直すためのノード（AI-7b。直した後は Finalize をし直す）。動いている木（const）には使えない
+        BTNode& EditNodeAt(int i) { return const_cast<BTNode&>(*nodes[i]); }
         int ServiceCount() const { return static_cast<int>(services.size()); }
         const BTService& ServiceAt(int i) const { return *services[i]; }
         std::uint32_t MemorySize() const { return memorySize; }

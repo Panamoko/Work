@@ -21,7 +21,8 @@ namespace uel {
 
         // ファイルの形の版。形そのもの（項目の置き方）を変えたら +1 して、読む側で「その版にある物だけ読む」ようにする
         //   1 … 最初の形（AI-6）
-        constexpr int kBehaviorTreeFileVersion = 1;
+        //   2 … ノードのエディタ上の箱の位置 "x" / "y"（AI-7b。無いノードはエディタが開いたときに自動で並べる）
+        constexpr int kBehaviorTreeFileVersion = 2;
 
         using Writer = rj::PrettyWriter<rj::StringBuffer>;
 
@@ -78,6 +79,10 @@ namespace uel {
             w.StartObject();
             w.Key("type"); w.String(n.TypeName());
             w.Key("name"); w.String(n.Name().c_str());
+            if (n.HasEditorPos()) {             // エディタ上の箱の位置（版 2）
+                w.Key("x"); WriteFloat(w, n.EditorX());
+                w.Key("y"); WriteFloat(w, n.EditorY());
+            }
             WriteProps(w, n, bb);
             if (n.DecoratorCount() > 0) {
                 w.Key("decorators");
@@ -254,6 +259,14 @@ namespace uel {
             std::unique_ptr<BTNode> node = st.registry.CreateNode(type);
             if (!node) { st.Fail(path, UnknownTypeText(st.registry, type, "node")); return nullptr; }
             node->SetName(ReadName(obj));
+            {   // エディタ上の箱の位置（版 2。無ければ位置なし＝エディタが自動で並べる）
+                const rj::Value* x = Member(obj, "x");
+                const rj::Value* y = Member(obj, "y");
+                if (x && y) {
+                    if (!x->IsNumber() || !y->IsNumber()) { st.Fail(here, "'x' and 'y' must be numbers"); return nullptr; }
+                    node->SetEditorPos(static_cast<float>(x->GetDouble()), static_cast<float>(y->GetDouble()));
+                }
+            }
             if (!ReadProps(obj, *node, st, here)) return nullptr;
 
             // Decorator

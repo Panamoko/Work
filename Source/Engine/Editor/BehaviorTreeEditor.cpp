@@ -1,5 +1,6 @@
 #include "Engine/Editor/BehaviorTreeEditor.h"
 #include "Engine/Editor/NodeCanvas.h"
+#include "Engine/Editor/BTEditorDocument.h"
 #include "Engine/AI/BehaviorTree.h"
 #include "Engine/AI/BTNodeRegistry.h"
 #include "Engine/AI/AllyBehavior.h"
@@ -8,6 +9,7 @@
 #include "Engine/Config/EngineConfig.h"
 #include "Engine/Scene/World.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -73,7 +75,7 @@ namespace uel {
         }
         const char* NodeTitle(const BTNode& n) { return n.Name().empty() ? n.TypeName() : n.Name().c_str(); }
 
-        // ---- 自動で並べる（AI-7a。木の形から：上から下へ、子は左から実行の順に）----
+        // ---- 箱の並べ方（AI-7a の自動配置。木の形から：上から下へ、子は左から実行の順に。AI-7b から、ファイルの位置があればそれを使う）----
         struct NodeBox {
             ImVec2 pos = ImVec2(0.0f, 0.0f);    // 左上（グラフ上）
             ImVec2 size = ImVec2(0.0f, 0.0f);
@@ -112,7 +114,9 @@ namespace uel {
             return w;
         }
 
-        void LayoutTree(const BehaviorTree& tree, Layout& L)
+        // 箱の大きさと位置を決める。位置は、ノードにエディタ上の位置があればそれ（AI-7b。ファイルの版 2）、無ければ木の形から自動で。
+        // useEditorPos が false なら全部を自動で（「自動で並べる」）
+        void LayoutTree(const BehaviorTree& tree, Layout& L, bool useEditorPos = true)
         {
             L.tree = &tree;
             L.boxes.assign(tree.NodeCount(), NodeBox{});
@@ -138,6 +142,12 @@ namespace uel {
             std::vector<float> subW(tree.NodeCount(), 0.0f);
             SubtreeWidth(*tree.Root(), L, subW);
             PlaceSubtree(*tree.Root(), L, subW, 0.0f, 0.0f);
+            if (useEditorPos) {
+                for (int i = 0; i < tree.NodeCount(); ++i) {
+                    const BTNode& n = tree.NodeAt(i);
+                    if (n.HasEditorPos()) L.boxes[i].pos = ImVec2(n.EditorX(), n.EditorY());
+                }
+            }
             L.min = ImVec2(1e9f, 1e9f);
             L.max = ImVec2(-1e9f, -1e9f);
             for (const NodeBox& b : L.boxes) {
@@ -209,32 +219,76 @@ namespace uel {
 
         // ---- パネルの状態（フレームをまたいで残す）----
         struct PanelState {
-            std::string path;                       // 開いているファイル
+            BTEditorDocument doc;                   // 開いているファイル（AI-7b。直す・保存・元に戻す）
             std::vector<std::string> files;         // Data/AI の *.bt.json（一覧を開いたときに探す）
-            std::shared_ptr<BehaviorTree> fileTree; // 開いているファイルの木
-            std::string loadError;
+            std::string loadError;                  // 開けなかった理由
+            std::string editError;                  // 直せなかった理由（形が壊れる変更など）
+            std::string message;                    // 「保存しました」など
             bool loaded = false;
+            std::string pendingOpen;                // 保存していない変更があるときに、開こうとしたファイル（確かめの窓を出す）
+            bool openConfirm = false;
             Layout fileLayout, runLayout;           // ファイルの木・動いている木の並べ方
+            int  fileLayoutRev = -1;                // fileLayout を作ったときの doc の Revision（変わったら並べ直す）
             NodeCanvas canvas;
             const BehaviorTree* shownTree = nullptr;    // 今描いている木（変わったら選択を外し、全体を表示する）
             int  selected = -1;                     // 選んでいるノードの番号（-1 = 選んでいない）
+            const BTNode* selectedNode = nullptr;   // 選んでいるノード（並べ替えで番号が変わっても、選んだままにするため）
             bool fitRequested = true;
             bool wasPlaying = false;
             EntityId debugAlly;                     // Play 中に見ている AI 仲間
             bool showFile = false;                  // Play 中でもファイルの木を見る
             std::vector<std::pair<EntityId, std::string>> allies;   // Play 中の AI 仲間の一覧（毎フレーム作り直す。数人なので軽い）
+            // ドラッグで箱を動かしている途中（AI-7b）
+            BTNode* dragNode = nullptr;
+            ImVec2  dragOffset = ImVec2(0.0f, 0.0f);    // つかんだ点と箱の左上の差（グラフ上）
+            bool    dragging = false;               // 実際に動かし始めた（BeginChange 済み）
         };
         PanelState g;
 
-        void LoadFile()
+        void Select(int index, const BehaviorTree* tree)
+        {
+            g.selected = index;
+            g.selectedNode = (tree && index >= 0 && index < tree->NodeCount()) ? &tree->NodeAt(index) : nullptr;
+        }
+
+        // 開く（AI-7b：ファイルの位置が無い箱には、自動で並べた位置を入れる。これは「変更」にしない）
+        void OpenFile(const std::string& path)
         {
             RegisterAllyBTNodes(GetBTNodeRegistry());       // AI 仲間のノードの種類（2回呼んでもよい）
-            if (g.path.empty()) g.path = BehaviorTreePathFromName(kAllyBehaviorTreeName);
             std::string err;
-            g.fileTree = LoadBehaviorTree(g.path, &err);
-            g.loadError = g.fileTree ? std::string() : err;
-            g.fileLayout = Layout{};
             g.loaded = true;
+            g.editError.clear();
+            g.message.clear();
+            if (!g.doc.Open(path, &err)) { g.loadError = err; return; }
+            g.loadError.clear();
+            BehaviorTree& tree = *g.doc.Tree();
+            bool missing = false;
+            for (int i = 0; i < tree.NodeCount(); ++i) missing = missing || !tree.NodeAt(i).HasEditorPos();
+            if (missing) {
+                Layout auto_;
+                LayoutTree(tree, auto_, true);      // 位置のある箱はそのまま、無い箱だけ自動の位置
+                for (int i = 0; i < tree.NodeCount(); ++i)
+                    if (!tree.NodeAt(i).HasEditorPos()) tree.EditNodeAt(i).SetEditorPos(auto_.boxes[i].pos.x, auto_.boxes[i].pos.y);
+                g.doc.MarkSaved();
+            }
+            Select(-1, nullptr);
+            g.fitRequested = true;
+        }
+
+        // ほかのファイルを開く・読み直す。保存していない変更があれば、先に確かめる
+        void RequestOpen(const std::string& path)
+        {
+            if (g.doc.IsDirty()) { g.pendingOpen = path; g.openConfirm = true; return; }
+            OpenFile(path);
+        }
+
+        // 押せないボタン（ImGui 1.80 には BeginDisabled が無いので、薄く描いて押しても何もしない）
+        bool ToolButton(const char* label, bool enabled)
+        {
+            if (!enabled) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.4f);
+            const bool pressed = ImGui::Button(label);
+            if (!enabled) ImGui::PopStyleVar();
+            return pressed && enabled;
         }
 
         void ScanFiles()
@@ -275,8 +329,8 @@ namespace uel {
                 }
             }
 
-            // 箱
-            for (int i = 0; i < tree.NodeCount(); ++i) {
+            // 箱。選んでいる箱（動かしている箱）は最後に描いて、ほかの箱の上に出す
+            auto drawBox = [&](int i) {
                 const BTNode& n = tree.NodeAt(i);
                 const NodeBox& b = L.boxes[i];
                 const ImVec2 a = cv.ToScreen(b.pos);
@@ -336,7 +390,9 @@ namespace uel {
                         cv.AddText(ImVec2(b.pos.x + b.size.x - ts.x, b.pos.y + b.size.y + 2.0f), ResultCol(res), t, 0.75f);
                     }
                 }
-            }
+                };
+            for (int i = 0; i < tree.NodeCount(); ++i) if (i != g.selected) drawBox(i);
+            if (g.selected >= 0 && g.selected < tree.NodeCount()) drawBox(g.selected);
         }
 
         // ---- 右の欄 ----
@@ -415,7 +471,7 @@ namespace uel {
     {
         ImGui::SetNextWindowSize(ImVec2(1280.0f, 720.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Behavior Tree")) { ImGui::End(); return; }
-        if (!g.loaded) LoadFile();
+        if (!g.loaded) OpenFile(BehaviorTreePathFromName(kAllyBehaviorTreeName));
 
         // Play を始めた・止めた：見る AI を選び直す（Play 用の World は Play のたびに作り直される）
         if (playing != g.wasPlaying) {
@@ -424,34 +480,78 @@ namespace uel {
             g.showFile = false;
         }
 
-        // ---- 上の行：ファイル ----
+        // ---- 上の行：ファイルと、直す道具 ----
+        const std::string& path = g.doc.Path();
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(u8"ファイル");
         ImGui::SameLine();
         ImGui::SetNextItemWidth(260.0f);
-        if (ImGui::BeginCombo("##bt_file", g.path.c_str())) {
+        if (ImGui::BeginCombo("##bt_file", path.empty() ? u8"（開いていない）" : path.c_str())) {
             if (ImGui::IsWindowAppearing()) ScanFiles();        // 開いたときだけ探す（毎フレームはフォルダを見ない）
             for (const std::string& f : g.files)
-                if (ImGui::Selectable(f.c_str(), f == g.path)) { g.path = f; LoadFile(); }
+                if (ImGui::Selectable(f.c_str(), f == path) && f != path) RequestOpen(f);
             if (g.files.empty()) ImGui::TextDisabled(u8"Data/AI に .bt.json がありません");
             ImGui::EndCombo();
         }
+        if (g.doc.IsDirty()) {          // 保存していない変更がある印（UE のアセットの「*」）
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "*");
+        }
         ImGui::SameLine();
-        if (ImGui::Button(u8"読み直す")) LoadFile();
+        if (ToolButton(u8"保存", g.doc.IsOpen() && g.doc.IsDirty())) {
+            std::string err;
+            if (g.doc.Save(&err)) { g.message = u8"保存しました（次の Play から AI がこの木で動きます）"; g.editError.clear(); }
+            else g.editError = err;
+        }
+        ImGui::SameLine();
+        if (ToolButton(u8"元に戻す", g.doc.CanUndo() && !g.dragging)) { g.doc.Undo(); Select(-1, nullptr); g.message.clear(); }
+        ImGui::SameLine();
+        if (ToolButton(u8"やり直す", g.doc.CanRedo() && !g.dragging)) { g.doc.Redo(); Select(-1, nullptr); g.message.clear(); }
+        ImGui::SameLine();
+        if (ToolButton(u8"自動で並べる", g.doc.IsOpen() && !g.dragging)) {
+            BehaviorTree& tree = *g.doc.Tree();
+            g.editError.clear();
+            g.message.clear();
+            g.doc.BeginChange();
+            Layout auto_;
+            LayoutTree(tree, auto_, false);
+            for (int i = 0; i < tree.NodeCount(); ++i) tree.EditNodeAt(i).SetEditorPos(auto_.boxes[i].pos.x, auto_.boxes[i].pos.y);
+            g.doc.EndChange(&g.editError);
+            g.fitRequested = true;
+        }
+        ImGui::SameLine();
+        if (ToolButton(u8"読み直す", !path.empty() && !g.dragging)) RequestOpen(path);
         ImGui::SameLine();
         if (ImGui::Button(u8"全体を表示（F）")) g.fitRequested = true;
+
+        // 保存していない変更があるときの確かめ（ほかのファイルを開く・読み直す前）
+        if (g.openConfirm) { ImGui::OpenPopup("bt_unsaved"); g.openConfirm = false; }
+        if (ImGui::BeginPopupModal("bt_unsaved", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::Text(u8"「%s」に保存していない変更があります。", path.c_str());
+            if (ImGui::Button(u8"保存して開く")) {
+                std::string err;
+                if (g.doc.Save(&err)) OpenFile(g.pendingOpen); else g.editError = err;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(u8"保存しないで開く")) { OpenFile(g.pendingOpen); ImGui::CloseCurrentPopup(); }
+            ImGui::SameLine();
+            if (ImGui::Button(u8"やめる")) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
 
         // ---- Play 中：どの AI 仲間を見るか ----
         const BTInstance* inst = nullptr;
         const Blackboard* liveBB = nullptr;
-        const BehaviorTree* shown = g.fileTree.get();
+        BehaviorTree* fileTree = g.doc.Tree();
+        const BehaviorTree* shown = fileTree;
         if (playing) {
             g.allies.clear();
             for (const auto& slot : world.Slots())
                 if (slot && slot->GetComponent<AllyComponent>()) g.allies.emplace_back(slot->id, slot->name);
             if (!g.showFile && !world.Get(g.debugAlly) && !g.allies.empty()) g.debugAlly = g.allies.front().first;   // 初めは1人目
 
-            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(u8"表示");
             ImGui::SameLine();
             ImGui::SetNextItemWidth(200.0f);
@@ -462,6 +562,7 @@ namespace uel {
                     if (ImGui::Selectable(a.second.c_str(), !g.showFile && a.first == g.debugAlly)) { g.showFile = false; g.debugAlly = a.first; }
                 ImGui::EndCombo();
             }
+            ImGui::SameLine();
             if (!g.showFile) {
                 if (Entity* e = world.Get(g.debugAlly))
                     if (AllyComponent* al = e->GetComponent<AllyComponent>())
@@ -474,30 +575,47 @@ namespace uel {
         }
 
         // ---- 状態の行 ----
+        const bool editable = !inst && shown && shown == fileTree;     // 直せるのはファイルの木を出しているときだけ（動いている木は見るだけ）
         if (inst) {
-            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kActiveCol), u8"動いている木：%s（%s）　黄色＝今動いているノード", shown->Name().c_str(),
-                shown->SourcePath().empty() ? u8"C++ の既定の木" : shown->SourcePath().c_str());
+            ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kActiveCol), u8"動いている木：%s（%s）　黄色＝今動いているノード（見るだけ。直すのは「ファイルの木」で）",
+                shown->Name().c_str(), shown->SourcePath().empty() ? u8"C++ の既定の木" : shown->SourcePath().c_str());
             if (!inst->IsRunning()) {       // 戦闘不能の間、木は止まっている（AllyComponent が Stop する）
                 ImGui::SameLine();
                 ImGui::TextDisabled(u8"　木は止まっています（戦闘不能）");
             }
         }
-        else if (!g.loadError.empty() && shown == g.fileTree.get()) {
+        else if (!g.loadError.empty()) {
             ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 100, 255));
             ImGui::TextWrapped(u8"読めません：%s", g.loadError.c_str());
             ImGui::PopStyleColor();
+        }
+        else if (!g.editError.empty()) {
+            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 100, 255));
+            ImGui::TextWrapped(u8"直せません：%s", g.editError.c_str());
+            ImGui::PopStyleColor();
+        }
+        else if (!g.message.empty()) {
+            ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.6f, 1.0f), "%s", g.message.c_str());
         }
         else if (playing && g.allies.empty()) {
             ImGui::TextDisabled(u8"AI 仲間がいません（ファイルの木を出しています）");
         }
         else {
-            ImGui::TextDisabled(u8"木の形から自動で並べています（手で動かして保存するのは次の段階）。右ドラッグ・左ドラッグで動かす、ホイールで拡大縮小");
+            ImGui::TextDisabled(u8"箱をドラッグで動かす（兄弟は左にあるほど先に動く）・右ドラッグで画面を動かす・ホイールで拡大縮小");
         }
 
-        // 描く木が変わったら、並べ直して全体を表示する
+        // 描く木が変わった・直された：並べ直す（変わった木なら全体を表示し、選択を外す）
         Layout& L = inst ? g.runLayout : g.fileLayout;
-        if (shown && (L.tree != shown || static_cast<int>(L.boxes.size()) != shown->NodeCount())) { LayoutTree(*shown, L); g.fitRequested = true; }
-        if (shown != g.shownTree) { g.shownTree = shown; g.selected = -1; g.fitRequested = true; }
+        if (shown != g.shownTree) { g.shownTree = shown; Select(-1, nullptr); g.fitRequested = true; L.tree = nullptr; }
+        if (shown && !inst && g.fileLayoutRev != g.doc.Revision()) {
+            g.fileLayoutRev = g.doc.Revision();
+            L.tree = nullptr;
+            // 並べ替えで番号が変わっても、選んだノードを選んだままにする（ノードの場所は変わらないので、ポインタで探し直す）
+            int idx = -1;
+            for (int i = 0; i < shown->NodeCount() && g.selectedNode; ++i) if (&shown->NodeAt(i) == g.selectedNode) idx = i;
+            Select(idx, shown);
+        }
+        if (shown && (L.tree != shown || static_cast<int>(L.boxes.size()) != shown->NodeCount())) LayoutTree(*shown, L);
 
         // ---- 左：キャンバス ----
         const float availW = ImGui::GetContentRegionAvail().x;
@@ -505,15 +623,53 @@ namespace uel {
         if (g.fitRequested && shown) { g.canvas.FitToBounds(L.min, L.max); g.fitRequested = false; }
         g.canvas.Begin("bt_canvas", ImVec2(canvasW, 0.0f));
         if (shown && shown->Root()) {
-            DrawTree(*shown, L, inst);
-            if (g.canvas.Clicked()) {           // 箱を選ぶ（何も無い所なら選択を外す）
+            // 箱を選ぶ（何も無い所なら選択を外す）。直せる木なら、そのまま左ドラッグで箱を動かせる
+            if (g.canvas.Clicked()) {
                 const ImVec2 m = g.canvas.MouseGraph();
-                g.selected = -1;
-                for (int i = 0; i < shown->NodeCount(); ++i) {
+                auto inside = [&](int i) {
                     const NodeBox& b = L.boxes[i];
-                    if (m.x >= b.pos.x && m.x <= b.pos.x + b.size.x && m.y >= b.pos.y && m.y <= b.pos.y + b.size.y) { g.selected = i; break; }
+                    return m.x >= b.pos.x && m.x <= b.pos.x + b.size.x && m.y >= b.pos.y && m.y <= b.pos.y + b.size.y;
+                    };
+                // 上に描いた箱から：選んでいる箱（いちばん上）→ 後の番号の箱
+                int hit = (g.selected >= 0 && g.selected < shown->NodeCount() && inside(g.selected)) ? g.selected : -1;
+                for (int i = shown->NodeCount() - 1; i >= 0 && hit < 0; --i) if (inside(i)) hit = i;
+                Select(hit, shown);
+                if (editable && hit >= 0) {
+                    g.dragNode = &fileTree->EditNodeAt(hit);
+                    g.dragOffset = ImVec2(m.x - L.boxes[hit].pos.x, m.y - L.boxes[hit].pos.y);
+                    g.dragging = false;
+                    g.canvas.leftDragPans = false;      // 箱の上で押したので、左ドラッグは画面ではなく箱を動かす
                 }
             }
+            // 箱を動かす（AI-7b）。動かし始めに1回だけ履歴に積み、離したときに兄弟を左右の順に並べ替える（UE と同じ）
+            if (g.dragNode) {
+                const int idx = g.dragNode->Index();
+                if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+                    if (!g.dragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
+                        g.doc.BeginChange();
+                        g.dragging = true;
+                        g.message.clear();
+                        g.editError.clear();
+                    }
+                    if (g.dragging) {
+                        const ImVec2 m = g.canvas.MouseGraph();
+                        const float x = std::round(m.x - g.dragOffset.x), y = std::round(m.y - g.dragOffset.y);
+                        g.dragNode->SetEditorPos(x, y);
+                        L.boxes[idx].pos = ImVec2(x, y);
+                    }
+                }
+                else {
+                    if (g.dragging) {
+                        const int parent = L.boxes[idx].parent;
+                        if (parent >= 0) fileTree->EditNodeAt(parent).SortChildrenByEditorX();
+                        if (!g.doc.EndChange(&g.editError)) g.message.clear();
+                    }
+                    g.dragNode = nullptr;
+                    g.dragging = false;
+                    g.canvas.leftDragPans = true;
+                }
+            }
+            DrawTree(*shown, L, inst);
             if (g.canvas.Hovered() && ImGui::IsKeyPressed('F', false)) g.fitRequested = true;
         }
         g.canvas.End();

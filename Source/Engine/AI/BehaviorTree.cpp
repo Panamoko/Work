@@ -1,4 +1,5 @@
 #include "Engine/AI/BehaviorTree.h"
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 
@@ -60,6 +61,19 @@ namespace uel {
     {
         if (child) children.push_back(std::move(child));
         return *this;
+    }
+
+    // 子を左右の位置の順に（AI-7b）。同じ x なら今の順を保つ（stable_sort）。
+    // 位置の無い子が1つでもあるときは並べ替えない（エディタは開いたときに全部の箱に位置を入れるので、ふつうは起きない）
+    bool BTNode::SortChildrenByEditorX()
+    {
+        for (const auto& c : children) if (!c->hasEditorPos) return false;
+        std::vector<const BTNode*> before;
+        for (const auto& c : children) before.push_back(c.get());
+        std::stable_sort(children.begin(), children.end(),
+            [](const std::unique_ptr<BTNode>& a, const std::unique_ptr<BTNode>& b) { return a->editorX < b->editorX; });
+        for (size_t i = 0; i < children.size(); ++i) if (children[i].get() != before[i]) return true;
+        return false;
     }
 
     // ---- BehaviorTree ----
