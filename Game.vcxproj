@@ -183,6 +183,7 @@
     <ClInclude Include="Source\Engine\Editor\AnimGraphPanel.h" />
     <ClInclude Include="Source\Engine\Editor\AnimGraphPanelInternal.h" />
     <ClInclude Include="Source\Engine\Editor\BehaviorTreeEditor.h" />
+    <ClInclude Include="Source\Engine\Editor\BehaviorTreeEditorInternal.h" />
     <ClInclude Include="Source\Engine\Editor\BTEditorDocument.h" />
     <ClInclude Include="Source\Engine\Editor\CommandHistory.h" />
     <ClInclude Include="Source\Engine\Editor\EditorCamera.h" />
@@ -282,6 +283,7 @@
     <ClCompile Include="Source\Engine\Editor\AnimGraphStateMachineView.cpp" />
     <ClCompile Include="Source\Engine\Editor\AssetBrowserPanel.cpp" />
     <ClCompile Include="Source\Engine\Editor\BehaviorTreeEditor.cpp" />
+    <ClCompile Include="Source\Engine\Editor\BTEditorDetails.cpp" />
     <ClCompile Include="Source\Engine\Editor\BTEditorDocument.cpp" />
     <ClCompile Include="Source\Engine\Editor\EditorCamera.cpp" />
     <ClCompile Include="Source\Engine\Editor\EditorPanels.cpp" />

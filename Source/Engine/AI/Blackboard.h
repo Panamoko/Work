@@ -60,6 +60,14 @@ namespace uel {
         // 番号で読む（表示用。キーの一覧を順に回すとき）
         BlackboardKey KeyAt(int index) const { return BlackboardKey{ (index >= 0 && index < KeyCount()) ? index : -1 }; }
 
+        // ---- キーの一覧を直す（AI-7b-2。BT エディタが木のキーの一覧＝BlackboardTemplate を直すときだけ使う。動いている AI には使わない）----
+        // 名前を変える（空・ほかのキーと同じ名前なら false）。番号は変わらないので、キーを使っているノードはそのまま
+        bool RenameKey(int index, const std::string& name);
+        // 型を変える（値は初めに戻す）
+        void SetKeyType(int index, BlackboardKeyType type);
+        // 消す。後ろのキーの番号が 1 つずつ前にずれる（使っている側の番号は呼んだ側が直す）
+        void RemoveKey(int index);
+
     private:
         // 値は型ごとの欄に入れる（共用体にしない。EntityId・XMFLOAT3 を安全にコピーできるように。1つ 40 バイトほど）
         struct Entry {

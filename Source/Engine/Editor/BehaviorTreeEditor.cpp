@@ -1,8 +1,5 @@
 #include "Engine/Editor/BehaviorTreeEditor.h"
-#include "Engine/Editor/NodeCanvas.h"
-#include "Engine/Editor/BTEditorDocument.h"
-#include "Engine/AI/BehaviorTree.h"
-#include "Engine/AI/BTNodeRegistry.h"
+#include "Engine/Editor/BehaviorTreeEditorInternal.h"
 #include "Engine/AI/AllyBehavior.h"
 #include "Engine/Serialization/BehaviorTreeSerializer.h"
 #include "Engine/Components/AllyComponent.h"
@@ -17,29 +14,9 @@
 #include <vector>
 
 namespace uel {
-    namespace {
+    namespace bteditor {
 
-        // ---- 箱の並べ方（グラフ上の長さ）----
-        constexpr float kBoxMinW = 160.0f;
-        constexpr float kPadX = 10.0f;
-        constexpr float kPadY = 6.0f;
-        constexpr float kGapX = 24.0f;      // 兄弟の箱のすき間
-        constexpr float kGapY = 64.0f;      // 親と子の段のすき間
-        constexpr float kDetailsW = 340.0f; // 右の欄の幅（画面上）
-
-        const ImU32 kBodyCol = IM_COL32(44, 47, 54, 255);
-        const ImU32 kCompositeCol = IM_COL32(62, 82, 120, 255);    // Selector・Sequence・SimpleParallel の頭
-        const ImU32 kTaskCol = IM_COL32(104, 66, 132, 255);        // Task の頭
-        const ImU32 kDecoratorCol = IM_COL32(40, 70, 125, 255);    // Decorator の行（UE と同じく青）
-        const ImU32 kServiceCol = IM_COL32(36, 98, 66, 255);       // Service の行（UE と同じく緑）
-        const ImU32 kTextCol = IM_COL32(240, 240, 240, 255);
-        const ImU32 kDimCol = IM_COL32(170, 170, 170, 255);
-        const ImU32 kEdgeCol = IM_COL32(150, 150, 150, 200);
-        const ImU32 kActiveCol = IM_COL32(255, 210, 80, 255);      // 動いているノード（黄色）
-        const ImU32 kSelectCol = IM_COL32(255, 255, 255, 255);
-        constexpr float kLabelX = 140.0f;   // 右の欄で、設定の名前の右に値を出す位置
-
-        float LineH() { return ImGui::GetFontSize() + 4.0f; }
+        PanelState g;
 
         ImU32 ResultCol(BTNodeResult r)
         {
@@ -52,6 +29,35 @@ namespace uel {
             }
             return kDimCol;
         }
+
+        void Select(int index, const BehaviorTree* tree)
+        {
+            g.selected = index;
+            g.selectedNode = (tree && index >= 0 && index < tree->NodeCount()) ? &tree->NodeAt(index) : nullptr;
+        }
+
+        bool ToolButton(const char* label, bool enabled)
+        {
+            if (!enabled) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.4f);
+            const bool pressed = ImGui::Button(label);
+            if (!enabled) ImGui::PopStyleVar();
+            return pressed && enabled;
+        }
+
+    } // namespace bteditor
+
+    using namespace bteditor;
+
+    namespace {
+
+        const ImU32 kBodyCol = IM_COL32(44, 47, 54, 255);
+        const ImU32 kCompositeCol = IM_COL32(62, 82, 120, 255);    // Selector・Sequence・SimpleParallel の頭
+        const ImU32 kTaskCol = IM_COL32(104, 66, 132, 255);        // Task の頭
+        const ImU32 kDecoratorCol = IM_COL32(40, 70, 125, 255);    // Decorator の行（UE と同じく青）
+        const ImU32 kServiceCol = IM_COL32(36, 98, 66, 255);       // Service の行（UE と同じく緑）
+        const ImU32 kTextCol = IM_COL32(240, 240, 240, 255);
+        const ImU32 kEdgeCol = IM_COL32(150, 150, 150, 200);
+        const ImU32 kSelectCol = IM_COL32(255, 255, 255, 255);
 
         const char* AbortText(BTAbortMode m)
         {
@@ -73,22 +79,28 @@ namespace uel {
         {
             std::snprintf(buf, n, "[S] %s  %.2fs", s.Name().empty() ? s.TypeName() : s.Name().c_str(), s.Interval());
         }
-        const char* NodeTitle(const BTNode& n) { return n.Name().empty() ? n.TypeName() : n.Name().c_str(); }
+
+        // 空のキーの設定があるか（AI-7b-2。箱を赤くする。保存できない理由の1つ）
+        class MissingKeyVisitor : public BTPropertyVisitor {
+        public:
+            void Float(const char*, float&) override {}
+            void Int(const char*, int&) override {}
+            void Bool(const char*, bool&) override {}
+            void Enum(const char*, int&, const char* const*, int) override {}
+            void Key(const char*, BlackboardKey& key, unsigned) override { if (!key.IsValid()) missing = true; }
+            bool missing = false;
+        };
+        bool HasMissingKey(const BTNode& n)
+        {
+            MissingKeyVisitor v;
+            BTNode& e = const_cast<BTNode&>(n);       // 読むだけ
+            e.VisitProperties(v);
+            for (int i = 0; i < n.DecoratorCount(); ++i) e.EditDecoratorAt(i).VisitProperties(v);
+            for (int i = 0; i < n.ServiceCount(); ++i) e.EditServiceAt(i).VisitProperties(v);
+            return v.missing;
+        }
 
         // ---- 箱の並べ方（AI-7a の自動配置。木の形から：上から下へ、子は左から実行の順に。AI-7b から、ファイルの位置があればそれを使う）----
-        struct NodeBox {
-            ImVec2 pos = ImVec2(0.0f, 0.0f);    // 左上（グラフ上）
-            ImVec2 size = ImVec2(0.0f, 0.0f);
-            float  headerH = 0.0f;               // 名前と種類の部分の高さ
-            int    parent = -1;                  // 親のノードの番号（根は -1）
-            int    order = 0;                    // 親の中で何番目の子か（0 から。実行の順番）
-        };
-        struct Layout {
-            const BehaviorTree* tree = nullptr;  // どの木を並べたか（木が変わったら並べ直す）
-            std::vector<NodeBox> boxes;          // ノードの番号（BehaviorTree::NodeAt の順）で引く
-            ImVec2 min = ImVec2(0.0f, 0.0f), max = ImVec2(0.0f, 0.0f);
-        };
-
         float PlaceSubtree(const BTNode& n, Layout& L, const std::vector<float>& subW, float left, float top)
         {
             NodeBox& b = L.boxes[n.Index()];
@@ -120,6 +132,7 @@ namespace uel {
         {
             L.tree = &tree;
             L.boxes.assign(tree.NodeCount(), NodeBox{});
+            L.min = L.max = ImVec2(0.0f, 0.0f);
             const float lh = LineH();
             char buf[160];
             // 1) 箱の大きさ（中の文字のいちばん長い行に合わせる）と、親・順番
@@ -131,6 +144,7 @@ namespace uel {
                 for (int s = 0; s < n.ServiceCount(); ++s) { ServiceLine(n.ServiceAt(s), buf, sizeof(buf)); w = (std::max)(w, NodeCanvas::TextSize(buf).x + 64.0f); }  // 64 は「次に動くまでの秒数」を右に出す分
                 b.headerH = kPadY * 2.0f + lh * 2.0f;
                 b.size = ImVec2((std::max)(kBoxMinW, w + kPadX * 2.0f), b.headerH + lh * static_cast<float>(n.DecoratorCount() + n.ServiceCount()) + (n.DecoratorCount() + n.ServiceCount() > 0 ? kPadY : 0.0f));
+                b.missingKey = HasMissingKey(n);
                 for (int c = 0; c < n.ChildCount(); ++c) {
                     NodeBox& cb = L.boxes[n.ChildAt(c).Index()];
                     cb.parent = i;
@@ -138,7 +152,7 @@ namespace uel {
                 }
             }
             // 2) 部分木の幅を下から求め、上から置く（親は子の真ん中の上）
-            if (!tree.Root()) return;
+            if (!tree.Root() || tree.NodeCount() == 0) return;
             std::vector<float> subW(tree.NodeCount(), 0.0f);
             SubtreeWidth(*tree.Root(), L, subW);
             PlaceSubtree(*tree.Root(), L, subW, 0.0f, 0.0f);
@@ -156,109 +170,18 @@ namespace uel {
             }
         }
 
-        // ---- 設定値を読むだけで出す（VisitProperties の一覧をそのまま並べる）----
-        class ShowVisitor : public BTPropertyVisitor {
-        public:
-            explicit ShowVisitor(const Blackboard& bb) : bb(bb) {}
-            void Float(const char* name, float& v) override { Row(name); ImGui::Text("%.3g", v); }
-            void Int(const char* name, int& v) override { Row(name); ImGui::Text("%d", v); }
-            void Bool(const char* name, bool& v) override { Row(name); ImGui::TextUnformatted(v ? "true" : "false"); }
-            void Enum(const char* name, int& v, const char* const* names, int count) override
-            {
-                Row(name);
-                ImGui::TextUnformatted((v >= 0 && v < count) ? names[v] : "?");
-            }
-            void Key(const char* name, BlackboardKey& key, unsigned allowedTypes) override
-            {
-                (void)allowedTypes;
-                Row(name);
-                if (key.IsValid() && key.index < bb.KeyCount())
-                    ImGui::Text("%s (%s)", bb.KeyName(key.index).c_str(), BlackboardKeyTypeName(bb.KeyType(key.index)));
-                else
-                    ImGui::TextDisabled("-");
-            }
-            int count = 0;
-        private:
-            void Row(const char* name)
-            {
-                ++count;
-                ImGui::TextDisabled("%s", name);
-                ImGui::SameLine(kLabelX);
-            }
-            const Blackboard& bb;
-        };
-
-        template <class T> void ShowProps(const T& element, const Blackboard& bb)
-        {
-            ShowVisitor v(bb);
-            const_cast<T&>(element).VisitProperties(v);       // 読むだけ（値は変えない）
-            if (v.count == 0) ImGui::TextDisabled(u8"（設定なし）");
-        }
-
-        // Blackboard の今の値を1行に（Entity は相手の名前）
-        void BlackboardValue(World& world, const Blackboard& bb, int i, char* buf, size_t n)
-        {
-            const BlackboardKey key = bb.KeyAt(i);
-            switch (bb.KeyType(i)) {
-            case BlackboardKeyType::Bool:   std::snprintf(buf, n, "%s", bb.GetBool(key) ? "true" : "false"); break;
-            case BlackboardKeyType::Int:    std::snprintf(buf, n, "%d", bb.GetInt(key)); break;
-            case BlackboardKeyType::Float:  std::snprintf(buf, n, "%.2f", bb.GetFloat(key)); break;
-            case BlackboardKeyType::Vector: {
-                const DirectX::XMFLOAT3 p = bb.GetVector(key);
-                std::snprintf(buf, n, "(%.1f, %.1f, %.1f)", p.x, p.y, p.z);
-                break;
-            }
-            case BlackboardKeyType::Entity: {
-                const EntityId id = bb.GetEntity(key);
-                const Entity* e = id.IsValid() ? world.Get(id) : nullptr;
-                std::snprintf(buf, n, "%s", !id.IsValid() ? "-" : (e ? e->name.c_str() : "(gone)"));
-                break;
-            }
-            }
-        }
-
-        // ---- パネルの状態（フレームをまたいで残す）----
-        struct PanelState {
-            BTEditorDocument doc;                   // 開いているファイル（AI-7b。直す・保存・元に戻す）
-            std::vector<std::string> files;         // Data/AI の *.bt.json（一覧を開いたときに探す）
-            std::string loadError;                  // 開けなかった理由
-            std::string editError;                  // 直せなかった理由（形が壊れる変更など）
-            std::string message;                    // 「保存しました」など
-            bool loaded = false;
-            std::string pendingOpen;                // 保存していない変更があるときに、開こうとしたファイル（確かめの窓を出す）
-            bool openConfirm = false;
-            Layout fileLayout, runLayout;           // ファイルの木・動いている木の並べ方
-            int  fileLayoutRev = -1;                // fileLayout を作ったときの doc の Revision（変わったら並べ直す）
-            NodeCanvas canvas;
-            const BehaviorTree* shownTree = nullptr;    // 今描いている木（変わったら選択を外し、全体を表示する）
-            int  selected = -1;                     // 選んでいるノードの番号（-1 = 選んでいない）
-            const BTNode* selectedNode = nullptr;   // 選んでいるノード（並べ替えで番号が変わっても、選んだままにするため）
-            bool fitRequested = true;
-            bool wasPlaying = false;
-            EntityId debugAlly;                     // Play 中に見ている AI 仲間
-            bool showFile = false;                  // Play 中でもファイルの木を見る
-            std::vector<std::pair<EntityId, std::string>> allies;   // Play 中の AI 仲間の一覧（毎フレーム作り直す。数人なので軽い）
-            // ドラッグで箱を動かしている途中（AI-7b）
-            BTNode* dragNode = nullptr;
-            ImVec2  dragOffset = ImVec2(0.0f, 0.0f);    // つかんだ点と箱の左上の差（グラフ上）
-            bool    dragging = false;               // 実際に動かし始めた（BeginChange 済み）
-        };
-        PanelState g;
-
-        void Select(int index, const BehaviorTree* tree)
-        {
-            g.selected = index;
-            g.selectedNode = (tree && index >= 0 && index < tree->NodeCount()) ? &tree->NodeAt(index) : nullptr;
-        }
-
         // 開く（AI-7b：ファイルの位置が無い箱には、自動で並べた位置を入れる。これは「変更」にしない）
         void OpenFile(const std::string& path)
         {
             RegisterAllyBTNodes(GetBTNodeRegistry());       // AI 仲間のノードの種類（2回呼んでもよい）
+            // AI 仲間の木（Data/AI/Ally.bt.json）は、AllyComponent が使うキーも要る（ゲームが読むときと同じ確かめ。AI-7b-2）
+            if (path == BehaviorTreePathFromName(kAllyBehaviorTreeName)) g.doc.SetExtraCheck(&CheckAllyTree);
+            else g.doc.SetExtraCheck(nullptr);
             std::string err;
             g.loaded = true;
             g.editError.clear();
             g.message.clear();
+            g.pending = nullptr;
             if (!g.doc.Open(path, &err)) { g.loadError = err; return; }
             g.loadError.clear();
             BehaviorTree& tree = *g.doc.Tree();
@@ -282,15 +205,6 @@ namespace uel {
             OpenFile(path);
         }
 
-        // 押せないボタン（ImGui 1.80 には BeginDisabled が無いので、薄く描いて押しても何もしない）
-        bool ToolButton(const char* label, bool enabled)
-        {
-            if (!enabled) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.4f);
-            const bool pressed = ImGui::Button(label);
-            if (!enabled) ImGui::PopStyleVar();
-            return pressed && enabled;
-        }
-
         void ScanFiles()
         {
             g.files.clear();
@@ -302,6 +216,18 @@ namespace uel {
                     g.files.push_back((dir / name).generic_string());
             }
             std::sort(g.files.begin(), g.files.end());
+        }
+
+        // 新しい子の位置：親の下の段の、今の子のいちばん右の隣（左右の位置で順番が決まるので、最後の子になる）
+        ImVec2 NewChildPos(int parent)
+        {
+            const Layout& L = g.fileLayout;
+            if (parent < 0 || parent >= static_cast<int>(L.boxes.size())) return ImVec2(0.0f, 0.0f);
+            const NodeBox& pb = L.boxes[parent];
+            float right = -1e9f;
+            for (const NodeBox& b : L.boxes) if (b.parent == parent) right = (std::max)(right, b.pos.x + b.size.x);
+            const float x = (right > -1e9f) ? right + kGapX : pb.pos.x;
+            return ImVec2(std::round(x), std::round(pb.pos.y + pb.size.y + kGapY));
         }
 
         // ---- キャンバスに木を描く ----
@@ -365,11 +291,12 @@ namespace uel {
                     y += lh;
                 }
 
-                // 枠：動いている＝黄色（太）、選んでいる＝白、ほか＝黒
+                // 枠：動いている＝黄色（太）、空のキーがある＝赤、選んでいる＝白、ほか＝黒
                 const bool active = inst && inst->IsNodeActive(i);
                 if (active) dl->AddRect(a, e, kActiveCol, r, ImDrawCornerFlags_All, 3.0f * (std::max)(z, 0.6f));
+                else if (b.missingKey) dl->AddRect(a, e, kErrorCol, r, ImDrawCornerFlags_All, 2.0f * (std::max)(z, 0.6f));
                 if (i == g.selected) dl->AddRect(ImVec2(a.x - 3.0f, a.y - 3.0f), ImVec2(e.x + 3.0f, e.y + 3.0f), kSelectCol, r, ImDrawCornerFlags_All, 1.5f);
-                if (!active && i != g.selected) dl->AddRect(a, e, IM_COL32(0, 0, 0, 160), r);
+                if (!active && !b.missingKey && i != g.selected) dl->AddRect(a, e, IM_COL32(0, 0, 0, 160), r);
 
                 // 実行の順番（親の中で何番目か）。左上の丸
                 if (b.parent >= 0) {
@@ -395,83 +322,95 @@ namespace uel {
             if (g.selected >= 0 && g.selected < tree.NodeCount()) drawBox(g.selected);
         }
 
-        // ---- 右の欄 ----
-        void DrawDetails(World& world, const BehaviorTree* tree, const Layout& L, const BTInstance* inst, const Blackboard* liveBB)
+        // ---- 右クリックのメニュー（AI-7b-2）----
+        void DrawCanvasMenus(const BehaviorTree& tree)
         {
-            if (!tree) { ImGui::TextDisabled(u8"木がありません"); return; }
-            const Blackboard& bb = tree->BlackboardTemplate();
-            char buf[192];
-
-            if (g.selected < 0 || g.selected >= tree->NodeCount()) {
-                // 何も選んでいない：木の情報と Blackboard
-                ImGui::Text(u8"木：%s", tree->Name().c_str());
-                ImGui::TextDisabled("%s", tree->SourcePath().empty() ? u8"（C++ の既定の木）" : tree->SourcePath().c_str());
-                ImGui::Text(u8"ノード %d 個・Service %d 個", tree->NodeCount(), tree->ServiceCount());
-                ImGui::TextDisabled(u8"箱をクリックすると、設定が出ます");
-                ImGui::Separator();
-                ImGui::TextUnformatted(liveBB ? u8"Blackboard（今の値）" : u8"Blackboard のキー");
-                float labelW = 0.0f;        // 値の列は、いちばん長いキーの名前の右から
-                for (int i = 0; i < bb.KeyCount(); ++i) labelW = (std::max)(labelW, ImGui::CalcTextSize(bb.KeyName(i).c_str()).x);
-                for (int i = 0; i < bb.KeyCount(); ++i) {
-                    ImGui::TextDisabled("%s", bb.KeyName(i).c_str());
-                    ImGui::SameLine(labelW + 24.0f);
-                    if (liveBB && i < liveBB->KeyCount()) {
-                        BlackboardValue(world, *liveBB, i, buf, sizeof(buf));
-                        ImGui::TextUnformatted(buf);
-                    }
-                    else {
-                        ImGui::TextUnformatted(BlackboardKeyTypeName(bb.KeyType(i)));
-                    }
+            if (ImGui::BeginPopup("bt_node_menu")) {
+                const int i = g.menuNode;
+                if (i >= 0 && i < tree.NodeCount()) {
+                    const BTNode& n = tree.NodeAt(i);
+                    ImGui::TextDisabled("%s (%s)", NodeTitle(n), n.TypeName());
+                    ImGui::Separator();
+                    if (dynamic_cast<const BTComposite*>(&n) && ImGui::BeginMenu(u8"子ノードを足す")) { AddElementMenuItems(i, BTElementKind::Node); ImGui::EndMenu(); }
+                    if (ImGui::BeginMenu(u8"Decorator を足す")) { AddElementMenuItems(i, BTElementKind::Decorator); ImGui::EndMenu(); }
+                    if (ImGui::BeginMenu(u8"Service を足す")) { AddElementMenuItems(i, BTElementKind::Service); ImGui::EndMenu(); }
+                    ImGui::Separator();
+                    if (ImGui::MenuItem(u8"消す（子も一緒に）", "Delete")) RequestDeleteNode(i);
                 }
-                return;
+                ImGui::EndPopup();
             }
-
-            const BTNode& n = tree->NodeAt(g.selected);
-            const NodeBox& b = L.boxes[g.selected];
-            ImGui::Text("%s", NodeTitle(n));
-            ImGui::TextDisabled("%s", n.TypeName());
-            if (const BTNodeTypeInfo* info = GetBTNodeRegistry().Find(n.TypeName()))
-                if (!info->description.empty()) ImGui::TextWrapped("%s", info->description.c_str());
-            if (b.parent >= 0) ImGui::Text(u8"親の中の順番：%d 番目", b.order + 1);
-            if (inst) {
-                const BTNodeResult res = inst->LastResult(g.selected);
-                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ResultCol(res)), u8"状態：%s%s", inst->IsNodeActive(g.selected) ? u8"動いている  " : "",
-                    BTNodeResultName(res));
-            }
-
-            ImGui::Separator();
-            ImGui::TextUnformatted(u8"設定");
-            ShowProps(n, bb);
-
-            for (int d = 0; d < n.DecoratorCount(); ++d) {
-                const BTDecorator& dec = n.DecoratorAt(d);
-                ImGui::Separator();
-                ImGui::TextColored(ImVec4(0.55f, 0.75f, 1.0f, 1.0f), "[D] %s", dec.Name().empty() ? dec.TypeName() : dec.Name().c_str());
-                ImGui::TextDisabled("%s", dec.TypeName());
-                ImGui::TextDisabled("abort");   ImGui::SameLine(kLabelX); ImGui::TextUnformatted(BTAbortModeName(dec.AbortMode()));
-                ImGui::TextDisabled("inverse"); ImGui::SameLine(kLabelX); ImGui::TextUnformatted(dec.IsInversed() ? "true" : "false");
-                ShowProps(dec, bb);
-            }
-            for (int s = 0; s < n.ServiceCount(); ++s) {
-                const BTService& svc = n.ServiceAt(s);
-                ImGui::Separator();
-                ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.6f, 1.0f), "[S] %s", svc.Name().empty() ? svc.TypeName() : svc.Name().c_str());
-                ImGui::TextDisabled("%s", svc.TypeName());
-                ImGui::TextDisabled("interval"); ImGui::SameLine(kLabelX); ImGui::Text(u8"%.2f 秒", svc.Interval());
-                if (inst && inst->IsNodeActive(g.selected)) {
-                    ImGui::TextDisabled(u8"次まで"); ImGui::SameLine(kLabelX); ImGui::Text(u8"%.2f 秒", inst->ServiceTimeLeft(svc.Index()));
+            if (ImGui::BeginPopup("bt_bg_menu")) {
+                if (!tree.Root()) {
+                    if (ImGui::BeginMenu(u8"根を作る")) { AddElementMenuItems(-1, BTElementKind::Node); ImGui::EndMenu(); }
                 }
-                ShowProps(svc, bb);
+                else {
+                    ImGui::TextDisabled(u8"箱を右クリックすると、足す・消すが出ます");
+                }
+                if (ImGui::MenuItem(u8"全体を表示", "F")) g.fitRequested = true;
+                ImGui::EndPopup();
             }
         }
 
     } // namespace
+
+    namespace bteditor {
+
+        // 種類の一覧（BTNodeRegistry）をメニューに並べる。子ノードは、子を持てる種類 → Task の順。マウスを乗せると説明
+        void AddElementMenuItems(int nodeIndex, BTElementKind kind)
+        {
+            const std::vector<BTNodeTypeInfo>& types = GetBTNodeRegistry().Types();
+            for (int pass = 0; pass < 2; ++pass) {
+                if (kind != BTElementKind::Node && pass == 1) break;
+                if (kind == BTElementKind::Node && pass == 1) ImGui::Separator();
+                for (const BTNodeTypeInfo& t : types) {
+                    if (t.kind != kind) continue;
+                    if (kind == BTElementKind::Node && t.composite != (pass == 0)) continue;
+                    const bool chosen = ImGui::MenuItem(t.typeName.c_str());
+                    if (ImGui::IsItemHovered() && !t.description.empty()) ImGui::SetTooltip("%s", t.description.c_str());
+                    if (!chosen) continue;
+                    const std::string type = t.typeName;
+                    if (kind == BTElementKind::Decorator)
+                        Defer([nodeIndex, type] { if (g.doc.AddDecorator(nodeIndex, type, &g.editError)) g.editError.clear(); });
+                    else if (kind == BTElementKind::Service)
+                        Defer([nodeIndex, type] { if (g.doc.AddService(nodeIndex, type, &g.editError)) g.editError.clear(); });
+                    else {
+                        const ImVec2 pos = (nodeIndex >= 0) ? NewChildPos(nodeIndex) : ImVec2(0.0f, 0.0f);
+                        Defer([nodeIndex, type, pos] {
+                            if (BTNode* added = g.doc.AddNode(nodeIndex, type, pos.x, pos.y, &g.editError)) {
+                                g.editError.clear();
+                                g.selected = -1;
+                                g.selectedNode = added;     // 次に並べ直すときに、足したノードを選ぶ
+                            }
+                            });
+                    }
+                }
+            }
+        }
+
+        void RequestDeleteNode(int nodeIndex)
+        {
+            Defer([nodeIndex] {
+                if (g.doc.DeleteNode(nodeIndex, &g.editError)) { g.editError.clear(); Select(-1, nullptr); }
+                });
+        }
+
+    } // namespace bteditor
 
     void DrawBehaviorTreePanel(World& world, bool playing)
     {
         ImGui::SetNextWindowSize(ImVec2(1280.0f, 720.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Behavior Tree")) { ImGui::End(); return; }
         if (!g.loaded) OpenFile(BehaviorTreePathFromName(kAllyBehaviorTreeName));
+
+        // 前のフレームに頼まれた、木の形を変える操作（AI-7b-2）。並べ直す前に行う
+        if (g.pending && !g.dragging && !g.doc.IsChanging()) {
+            std::function<void()> action = std::move(g.pending);
+            g.pending = nullptr;
+            g.message.clear();
+            action();
+        }
+        // 数値をドラッグで直している途中に、欄が消えた（選択を変えた など）：その変更を確定する
+        if (g.doc.IsChanging() && !g.dragging && !ImGui::IsAnyItemActive()) g.doc.EndChange();
 
         // Play を始めた・止めた：見る AI を選び直す（Play 用の World は Play のたびに作り直される）
         if (playing != g.wasPlaying) {
@@ -482,6 +421,7 @@ namespace uel {
 
         // ---- 上の行：ファイルと、直す道具 ----
         const std::string& path = g.doc.Path();
+        const bool busy = g.dragging || g.doc.IsChanging();
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(u8"ファイル");
         ImGui::SameLine();
@@ -498,17 +438,17 @@ namespace uel {
             ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "*");
         }
         ImGui::SameLine();
-        if (ToolButton(u8"保存", g.doc.IsOpen() && g.doc.IsDirty())) {
+        if (ToolButton(u8"保存", g.doc.IsOpen() && g.doc.IsDirty() && g.doc.IsValid() && !busy)) {
             std::string err;
             if (g.doc.Save(&err)) { g.message = u8"保存しました（次の Play から AI がこの木で動きます）"; g.editError.clear(); }
             else g.editError = err;
         }
         ImGui::SameLine();
-        if (ToolButton(u8"元に戻す", g.doc.CanUndo() && !g.dragging)) { g.doc.Undo(); Select(-1, nullptr); g.message.clear(); }
+        if (ToolButton(u8"元に戻す", g.doc.CanUndo() && !busy)) { g.doc.Undo(); Select(-1, nullptr); g.message.clear(); g.editError.clear(); }
         ImGui::SameLine();
-        if (ToolButton(u8"やり直す", g.doc.CanRedo() && !g.dragging)) { g.doc.Redo(); Select(-1, nullptr); g.message.clear(); }
+        if (ToolButton(u8"やり直す", g.doc.CanRedo() && !busy)) { g.doc.Redo(); Select(-1, nullptr); g.message.clear(); g.editError.clear(); }
         ImGui::SameLine();
-        if (ToolButton(u8"自動で並べる", g.doc.IsOpen() && !g.dragging)) {
+        if (ToolButton(u8"自動で並べる", g.doc.IsOpen() && g.doc.Tree()->Root() && !busy)) {
             BehaviorTree& tree = *g.doc.Tree();
             g.editError.clear();
             g.message.clear();
@@ -520,7 +460,7 @@ namespace uel {
             g.fitRequested = true;
         }
         ImGui::SameLine();
-        if (ToolButton(u8"読み直す", !path.empty() && !g.dragging)) RequestOpen(path);
+        if (ToolButton(u8"読み直す", !path.empty() && !busy)) RequestOpen(path);
         ImGui::SameLine();
         if (ImGui::Button(u8"全体を表示（F）")) g.fitRequested = true;
 
@@ -528,7 +468,8 @@ namespace uel {
         if (g.openConfirm) { ImGui::OpenPopup("bt_unsaved"); g.openConfirm = false; }
         if (ImGui::BeginPopupModal("bt_unsaved", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::Text(u8"「%s」に保存していない変更があります。", path.c_str());
-            if (ImGui::Button(u8"保存して開く")) {
+            if (!g.doc.IsValid()) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kErrorCol), u8"今の形は作りかけなので、保存できません。");
+            if (ToolButton(u8"保存して開く", g.doc.IsValid())) {
                 std::string err;
                 if (g.doc.Save(&err)) OpenFile(g.pendingOpen); else g.editError = err;
                 ImGui::CloseCurrentPopup();
@@ -585,13 +526,18 @@ namespace uel {
             }
         }
         else if (!g.loadError.empty()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 100, 255));
+            ImGui::PushStyleColor(ImGuiCol_Text, kErrorCol);
             ImGui::TextWrapped(u8"読めません：%s", g.loadError.c_str());
             ImGui::PopStyleColor();
         }
         else if (!g.editError.empty()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 100, 255));
-            ImGui::TextWrapped(u8"直せません：%s", g.editError.c_str());
+            ImGui::PushStyleColor(ImGuiCol_Text, kErrorCol);
+            ImGui::TextWrapped(u8"できません：%s", g.editError.c_str());
+            ImGui::PopStyleColor();
+        }
+        else if (g.doc.IsOpen() && !g.doc.IsValid()) {      // 作りかけ（AI-7b-2）：ゲームが読めないので保存しない
+            ImGui::PushStyleColor(ImGuiCol_Text, kErrorCol);
+            ImGui::TextWrapped(u8"作りかけ（保存できません）：%s", g.doc.Problem().c_str());
             ImGui::PopStyleColor();
         }
         else if (!g.message.empty()) {
@@ -601,7 +547,7 @@ namespace uel {
             ImGui::TextDisabled(u8"AI 仲間がいません（ファイルの木を出しています）");
         }
         else {
-            ImGui::TextDisabled(u8"箱をドラッグで動かす（兄弟は左にあるほど先に動く）・右ドラッグで画面を動かす・ホイールで拡大縮小");
+            ImGui::TextDisabled(u8"箱をドラッグで動かす（兄弟は左にあるほど先に動く）・右クリックで足す／消す・右ドラッグで画面を動かす・ホイールで拡大縮小");
         }
 
         // 描く木が変わった・直された：並べ直す（変わった木なら全体を表示し、選択を外す）
@@ -620,12 +566,11 @@ namespace uel {
         // ---- 左：キャンバス ----
         const float availW = ImGui::GetContentRegionAvail().x;
         const float canvasW = (std::max)(120.0f, availW - kDetailsW - ImGui::GetStyle().ItemSpacing.x);
-        if (g.fitRequested && shown) { g.canvas.FitToBounds(L.min, L.max); g.fitRequested = false; }
+        if (g.fitRequested && shown && shown->Root()) { g.canvas.FitToBounds(L.min, L.max); g.fitRequested = false; }
         g.canvas.Begin("bt_canvas", ImVec2(canvasW, 0.0f));
-        if (shown && shown->Root()) {
-            // 箱を選ぶ（何も無い所なら選択を外す）。直せる木なら、そのまま左ドラッグで箱を動かせる
-            if (g.canvas.Clicked()) {
-                const ImVec2 m = g.canvas.MouseGraph();
+        if (shown) {
+            const ImVec2 m = g.canvas.MouseGraph();
+            auto hitBox = [&]() {
                 auto inside = [&](int i) {
                     const NodeBox& b = L.boxes[i];
                     return m.x >= b.pos.x && m.x <= b.pos.x + b.size.x && m.y >= b.pos.y && m.y <= b.pos.y + b.size.y;
@@ -633,6 +578,11 @@ namespace uel {
                 // 上に描いた箱から：選んでいる箱（いちばん上）→ 後の番号の箱
                 int hit = (g.selected >= 0 && g.selected < shown->NodeCount() && inside(g.selected)) ? g.selected : -1;
                 for (int i = shown->NodeCount() - 1; i >= 0 && hit < 0; --i) if (inside(i)) hit = i;
+                return hit;
+                };
+            // 箱を選ぶ（何も無い所なら選択を外す）。直せる木なら、そのまま左ドラッグで箱を動かせる
+            if (g.canvas.Clicked()) {
+                const int hit = hitBox();
                 Select(hit, shown);
                 if (editable && hit >= 0) {
                     g.dragNode = &fileTree->EditNodeAt(hit);
@@ -641,18 +591,23 @@ namespace uel {
                     g.canvas.leftDragPans = false;      // 箱の上で押したので、左ドラッグは画面ではなく箱を動かす
                 }
             }
+            // 右クリック（AI-7b-2）：箱の上ならその箱のメニュー（選びもする）、何も無い所なら全体のメニュー
+            if (editable && g.canvas.RightClicked()) {
+                g.menuNode = hitBox();
+                if (g.menuNode >= 0) Select(g.menuNode, shown);
+                ImGui::OpenPopup(g.menuNode >= 0 ? "bt_node_menu" : "bt_bg_menu");
+            }
             // 箱を動かす（AI-7b）。動かし始めに1回だけ履歴に積み、離したときに兄弟を左右の順に並べ替える（UE と同じ）
             if (g.dragNode) {
                 const int idx = g.dragNode->Index();
                 if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-                    if (!g.dragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
+                    if (!g.dragging && !g.doc.IsChanging() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 3.0f)) {
                         g.doc.BeginChange();
                         g.dragging = true;
                         g.message.clear();
                         g.editError.clear();
                     }
                     if (g.dragging) {
-                        const ImVec2 m = g.canvas.MouseGraph();
                         const float x = std::round(m.x - g.dragOffset.x), y = std::round(m.y - g.dragOffset.y);
                         g.dragNode->SetEditorPos(x, y);
                         L.boxes[idx].pos = ImVec2(x, y);
@@ -669,15 +624,23 @@ namespace uel {
                     g.canvas.leftDragPans = true;
                 }
             }
-            DrawTree(*shown, L, inst);
+            // Delete キーで選んだノードを消す（このウィンドウにフォーカスがあり、文字を入力していないとき）
+            if (editable && g.selected >= 0 && !g.dragging && !ImGui::GetIO().WantTextInput
+                && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && ImGui::IsKeyPressed(0x2E, false))
+                RequestDeleteNode(g.selected);
+
+            if (shown->Root()) DrawTree(*shown, L, inst);
+            else if (editable) g.canvas.AddText(g.canvas.ToGraph(ImVec2(ImGui::GetWindowPos().x + 20.0f, ImGui::GetWindowPos().y + 20.0f)),
+                kDimCol, u8"木が空です。右クリック →「根を作る」");
+            if (editable) DrawCanvasMenus(*shown);
             if (g.canvas.Hovered() && ImGui::IsKeyPressed('F', false)) g.fitRequested = true;
         }
         g.canvas.End();
 
-        // ---- 右：選んだノードの設定 ----
+        // ---- 右：選んだノードの設定（AI-7b-2 から直せる）----
         ImGui::SameLine();
         ImGui::BeginChild("bt_details", ImVec2(0.0f, 0.0f), true);
-        DrawDetails(world, shown, L, inst, liveBB);
+        DrawDetails(world, shown, L, inst, liveBB, editable);
         ImGui::EndChild();
 
         ImGui::End();

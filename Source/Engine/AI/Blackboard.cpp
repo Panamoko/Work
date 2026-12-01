@@ -36,6 +36,31 @@ namespace uel {
         return BlackboardKey{};
     }
 
+    // ---- キーの一覧を直す（AI-7b-2。エディタだけが使う）----
+    bool Blackboard::RenameKey(int index, const std::string& name)
+    {
+        if (index < 0 || index >= KeyCount() || name.empty()) return false;
+        const BlackboardKey other = FindKey(name.c_str());
+        if (other.IsValid() && other.index != index) return false;
+        entries[index].name = name;
+        return true;
+    }
+
+    void Blackboard::SetKeyType(int index, BlackboardKeyType type)
+    {
+        if (index < 0 || index >= KeyCount()) return;
+        Entry fresh;
+        fresh.name = entries[index].name;
+        fresh.type = type;
+        entries[index] = fresh;
+    }
+
+    void Blackboard::RemoveKey(int index)
+    {
+        if (index < 0 || index >= KeyCount()) return;
+        entries.erase(entries.begin() + index);
+    }
+
     Blackboard::Entry* Blackboard::Writable(BlackboardKey key, BlackboardKeyType type)
     {
         if (!key.IsValid() || key.index >= KeyCount()) return nullptr;

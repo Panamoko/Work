@@ -128,10 +128,16 @@ namespace uel {
             const BTNodeRegistry& registry;
             const Blackboard& bb;
             std::string error;
+            bool lenient = false;       // エディタ用（AI-7b-2）：キーが無い・合わないは、キーを空のまま読み続ける
+            std::string warning;        // lenient のときの、最初の「作りかけ」の理由
             bool Fail(const std::string& path, const std::string& what)
             {
                 if (error.empty()) error = path + ": " + what;
                 return false;
+            }
+            void Warn(const std::string& path, const std::string& what)
+            {
+                if (warning.empty()) warning = path + ": " + what;
             }
         };
 
@@ -176,12 +182,12 @@ namespace uel {
             {
                 const rj::Value* v = Get(name);
                 if (!v || !v->IsString() || v->GetStringLength() == 0) {
-                    st.Fail(path, std::string("property '") + name + "' needs a blackboard key name");
+                    KeyProblem(key, std::string("property '") + name + "' needs a blackboard key name");
                     return;
                 }
                 const BlackboardKey k = st.bb.FindKey(v->GetString());
                 if (!k.IsValid()) {
-                    st.Fail(path, std::string("property '") + name + "': unknown blackboard key '" + v->GetString() + "'");
+                    KeyProblem(key, std::string("property '") + name + "': unknown blackboard key '" + v->GetString() + "'");
                     return;
                 }
                 const unsigned type = static_cast<unsigned>(st.bb.KeyType(k.index));
@@ -189,13 +195,20 @@ namespace uel {
                     std::string expected;
                     for (unsigned t = 0; t < 5; ++t)
                         if (allowedTypes & (1u << t)) expected += (expected.empty() ? "" : " or ") + std::string(kKeyTypeNames[t]);
-                    st.Fail(path, std::string("property '") + name + "': key '" + v->GetString() + "' is " + kKeyTypeNames[type]
+                    KeyProblem(key, std::string("property '") + name + "': key '" + v->GetString() + "' is " + kKeyTypeNames[type]
                         + ", but this needs " + expected);
                     return;
                 }
                 key = k;
             }
         private:
+            // キーが無い・合わない：ゲーム用はエラー、エディタ用（lenient）はキーを空にして読み続ける（作りかけの木も開けるように）
+            void KeyProblem(BlackboardKey& key, const std::string& what)
+            {
+                if (!st.lenient) { st.Fail(path, what); return; }
+                key = BlackboardKey{};
+                st.Warn(path, what);
+            }
             const rj::Value* Get(const char* name) const
             {
                 if (!props) return nullptr;
@@ -390,7 +403,7 @@ namespace uel {
         return static_cast<bool>(ofs);
     }
 
-    std::shared_ptr<BehaviorTree> BehaviorTreeFromJson(const std::string& json, std::string* error)
+    std::shared_ptr<BehaviorTree> BehaviorTreeFromJson(const std::string& json, std::string* error, bool allowIncomplete)
     {
         // 先頭の BOM（メモ帳などで保存したとき）は読み飛ばす
         const char* text = json.c_str();
@@ -431,28 +444,38 @@ namespace uel {
             }
         }
 
-        // ノードの木
+        // ノードの木（エディタ用は、根が無い木＝作り始め も読む）
         const rj::Value* root = Member(doc, "root");
-        if (!root || root->IsNull()) return FailLoad(error, "'root' is missing");
-        LoadState st{ GetBTNodeRegistry(), bb, {} };
+        if (!root || root->IsNull()) {
+            if (!allowIncomplete) return FailLoad(error, "'root' is missing");
+            tree->Finalize(error);          // 根が無いので false（理由が error に入る）。木は返す
+            return tree;
+        }
+        LoadState st{ GetBTNodeRegistry(), bb, {}, allowIncomplete, {} };
         std::unique_ptr<BTNode> rootNode = ReadNode(*root, st, "root");
         if (!rootNode) return FailLoad(error, st.error);
         tree->SetRootNode(std::move(rootNode));
 
-        // 番号・memory の場所を決め、形を確かめる（SimpleParallel の子の数など）
+        // 番号・memory の場所を決め、形を確かめる（SimpleParallel の子の数など）。
+        // エディタ用は、形が正しくなくても木を返す（番号は付いているので描ける。error に理由）
         std::string why;
-        if (!tree->Finalize(&why)) return FailLoad(error, why);
+        if (!tree->Finalize(&why)) {
+            if (!allowIncomplete) return FailLoad(error, why);
+            if (error) *error = why;
+            return tree;
+        }
+        if (error) *error = st.warning;     // ゲーム用は空。エディタ用は、空にしたキーがあればその理由
         return tree;
     }
 
-    std::shared_ptr<BehaviorTree> LoadBehaviorTree(const std::string& path, std::string* error)
+    std::shared_ptr<BehaviorTree> LoadBehaviorTree(const std::string& path, std::string* error, bool allowIncomplete)
     {
         std::ifstream ifs(path, std::ios::binary);
         if (!ifs) return FailLoad(error, "cannot open '" + path + "'");
         const std::string json((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
         std::string why;
-        std::shared_ptr<BehaviorTree> tree = BehaviorTreeFromJson(json, &why);
-        if (!tree && error) *error = path + ": " + why;
+        std::shared_ptr<BehaviorTree> tree = BehaviorTreeFromJson(json, &why, allowIncomplete);
+        if (error) *error = tree ? why : path + ": " + why;
         if (tree) tree->SetSourcePath(path);        // どのファイルから読んだか（エディタが出す。AI-7a）
         return tree;
     }

@@ -38,8 +38,14 @@ namespace uel {
     // 読めなければ nullptr と理由（どこの何がおかしいか。例："root/children[1]/services[0] (AllyFindTarget): unknown blackboard key 'Foo'"）。
     // 調べること：JSON の形、版、知らない種類、種類違い（Decorator をノードの所に書いた など）、知らないキー・キーの型違い、
     //             設定値の型違い、知らない列挙の名前、子を持てないノードの子、子の数（Finalize の Validate）
-    std::shared_ptr<BehaviorTree> LoadBehaviorTree(const std::string& path, std::string* error = nullptr);
-    std::shared_ptr<BehaviorTree> BehaviorTreeFromJson(const std::string& json, std::string* error = nullptr);
+    //
+    // allowIncomplete（AI-7b-2。BT エディタだけが true にする）：作りかけの木も読む。
+    //   ・根が無い（"root": null）・子の数が合わない（Finalize の Validate）・キーが無い／空／型違い（キーは空のまま）でも木を返し、
+    //     error にその理由（無ければ空）。木は Finalize に失敗していることがある（IsFinalized が false。番号は付いているので描ける）。
+    //   ・JSON の形・版・知らない種類などは、今までどおり nullptr。
+    //   ゲームは false のまま（作りかけの木では動かない）。
+    std::shared_ptr<BehaviorTree> LoadBehaviorTree(const std::string& path, std::string* error = nullptr, bool allowIncomplete = false);
+    std::shared_ptr<BehaviorTree> BehaviorTreeFromJson(const std::string& json, std::string* error = nullptr, bool allowIncomplete = false);
 
     // 名前だけ（"Ally"）を渡すと、決まった置き場所のパス（"Data/AI/Ally.bt.json"）にして返す。すでにパスの形ならそのまま
     std::string BehaviorTreePathFromName(const std::string& nameOrPath);

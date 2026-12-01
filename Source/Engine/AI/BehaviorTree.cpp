@@ -63,6 +63,37 @@ namespace uel {
         return *this;
     }
 
+    std::unique_ptr<BTNode> BTNode::RemoveChildNode(int i)
+    {
+        if (i < 0 || i >= static_cast<int>(children.size())) return nullptr;
+        std::unique_ptr<BTNode> out = std::move(children[i]);
+        children.erase(children.begin() + i);
+        return out;
+    }
+
+    // Decorator・Service を消す・並べ替える（AI-7b-2。エディタだけが使う）
+    namespace {
+        template <class V> bool RemoveAt(V& v, int i)
+        {
+            if (i < 0 || i >= static_cast<int>(v.size())) return false;
+            v.erase(v.begin() + i);
+            return true;
+        }
+        template <class V> bool MoveTo(V& v, int from, int to)
+        {
+            const int n = static_cast<int>(v.size());
+            if (from < 0 || from >= n || to < 0 || to >= n || from == to) return false;
+            auto item = std::move(v[from]);
+            v.erase(v.begin() + from);
+            v.insert(v.begin() + to, std::move(item));
+            return true;
+        }
+    }
+    bool BTNode::RemoveDecorator(int i) { return RemoveAt(decorators, i); }
+    bool BTNode::RemoveService(int i) { return RemoveAt(services, i); }
+    bool BTNode::MoveDecorator(int from, int to) { return MoveTo(decorators, from, to); }
+    bool BTNode::MoveService(int from, int to) { return MoveTo(services, from, to); }
+
     // 子を左右の位置の順に（AI-7b）。同じ x なら今の順を保つ（stable_sort）。
     // 位置の無い子が1つでもあるときは並べ替えない（エディタは開いたときに全部の箱に位置を入れるので、ふつうは起きない）
     bool BTNode::SortChildrenByEditorX()

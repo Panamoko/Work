@@ -211,6 +211,15 @@ namespace uel {
         // 呼んだ後は BehaviorTree::Finalize をし直す（番号が変わる）
         bool  SortChildrenByEditorX();
 
+        // ---- エディタだけが使う：Decorator・Service を直す・消す・並べ替える（AI-7b-2。直した後は Finalize をし直す）----
+        BTNode& EditChildAt(int i) { return *children[i]; }
+        BTDecorator& EditDecoratorAt(int i) { return *decorators[i]; }
+        BTService& EditServiceAt(int i) { return *services[i]; }
+        bool RemoveDecorator(int i);
+        bool RemoveService(int i);
+        bool MoveDecorator(int from, int to);       // Decorator は上から順に調べる（全部通れば入る）
+        bool MoveService(int from, int to);         // Service は上から順に動く（順番に意味がある。AI 仲間は 起こす相手 → 狙う敵 → 回復の相手）
+
     protected:
         // ノードの memory（AI ごとの値）。使うノードは MemorySize と InitMemory を書く
         virtual std::uint32_t MemorySize() const { return 0; }
@@ -226,8 +235,9 @@ namespace uel {
         // 木の形が正しいか（Finalize が呼ぶ）。子の数が決まっているノード（SimpleParallel）などが書く
         virtual bool Validate(std::string& error) const { (void)error; return true; }
 
-        // 子を足す（Composite だけが使う）
+        // 子を足す・外す（Composite だけが使う）
         BTNode& AddChildNode(std::unique_ptr<BTNode> child);
+        std::unique_ptr<BTNode> RemoveChildNode(int i);
 
         template <class T> static T& Mem(std::uint8_t* mem) { return *std::launder(reinterpret_cast<T*>(mem)); }
 
@@ -258,6 +268,8 @@ namespace uel {
         }
         // 作ってあるノードを子にする（読み込み・エディタ用。AI-6）
         BTNode& AddChild(std::unique_ptr<BTNode> child) { return AddChildNode(std::move(child)); }
+        // i 番目の子を外して返す（エディタで消すとき。AI-7b-2。外した後は Finalize をし直す）
+        std::unique_ptr<BTNode> DetachChild(int i) { return RemoveChildNode(i); }
     };
 
     // 実際の行動（UE の UBTTaskNode）。子は持たない。OnEnter（UE の ExecuteTask）・OnTick（TickTask）・OnAbort（AbortTask）を書く
@@ -304,6 +316,7 @@ namespace uel {
         bool IsFinalized() const { return finalized; }
 
         const BTNode* Root() const { return root.get(); }
+        BTNode* EditRoot() { return root.get(); }      // エディタだけが使う（AI-7b-2）
         int NodeCount() const { return static_cast<int>(nodes.size()); }
         const BTNode& NodeAt(int i) const { return *nodes[i]; }          // 前順（表示はこの順に並べると木の形になる）
         // エディタだけが使う：直すためのノード（AI-7b。直した後は Finalize をし直す）。動いている木（const）には使えない
