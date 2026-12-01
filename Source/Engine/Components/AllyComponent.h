@@ -2,10 +2,12 @@
 #include "Engine/Components/Component.h"
 #include "Engine/Scene/EntityId.h"
 #include "Engine/Game/Weapon.h"
+#include "Engine/Game/Role.h"
 #include "Engine/AI/Blackboard.h"
 #include "Engine/AI/BehaviorTree.h"
 #include <DirectXMath.h>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace uel {
@@ -65,6 +67,21 @@ namespace uel {
         float aimHeight = 1.6f;         // 撃つ位置の高さ（足元から。プレイヤーの目の高さと同じ）
         float searchInterval = 0.3f;    // 狙う敵・回復の相手・起こす相手を選び直す間隔（秒）。AI-3 から BT の Service の間隔
         float reactionTime = 0.3f;      // 新しい敵を選んでから、最初に撃つまでの時間（秒。見つけた瞬間に撃たない）
+
+        // ---- Behavior Tree の木（AI-7c。保存する）----
+        // 名前（"Ally" → Data/AI/Ally.bt.json）か Data/AI/... のパス。
+        // ロールの木（Role の順：Tank, DPS, Support）が空でなければ、そのロールを受け持つときはそちらを使う（UE でキャラごとに BT を変えるのと同じ）。
+        // ロールは PartySetup が AI 仲間を作るときに AssignRole で渡す（渡されていなければ behaviorTree）
+        std::string behaviorTree = "Ally";
+        std::string roleTrees[kRoleCount];
+        // この AI が受け持つロールを受け取る（PartySetup が Play の始めに、木を受け取る前に呼ぶ）
+        void AssignRole(Role role) { assignedRole = static_cast<int>(role); }
+        // 使う木の名前（ロールの木があればそれ、無ければ behaviorTree）
+        const std::string& TreeName() const
+        {
+            const bool hasRole = assignedRole >= 0 && assignedRole < kRoleCount;
+            return (hasRole && !roleTrees[assignedRole].empty()) ? roleTrees[assignedRole] : behaviorTree;
+        }
 
         // アニメーショングラフに渡すパラメータの名前（Player / Opponent と同じ名前）
         static constexpr const char* kAnimSpeed = "Speed";      // Float  ：いまの移動の速さ（m/s）。止まっていれば 0
@@ -170,6 +187,7 @@ namespace uel {
         bool     grounded = false;                  // 地面に立っている（止まって立っている間は、地面を調べ直さない）
         float    velY = 0.0f;
         bool     incapacitated = false;             // 戦闘不能（HP 0）。変わったフレームだけアニメの Dead を書く
+        int      assignedRole = -1;                 // PartySetup から受け取ったロール（-1 = 受け取っていない。AI-7c）
 
         // 攻撃
         EntityId targetId;                          // 今狙っている敵（HUD 用。木の後に Blackboard から読む）

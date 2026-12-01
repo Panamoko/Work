@@ -32,6 +32,8 @@ namespace uel {
         bool Open(const std::string& path, std::string* error);
         // 今のパスに保存する（形が正しくなければ保存しないで false と理由）
         bool Save(std::string* error);
+        // 別のパスに保存し、以後はそのファイルを開いているものとする（AI-7c。木の名前もファイルの名前にする。履歴はそのまま）
+        bool SaveAs(const std::string& newPath, const std::string& treeName, std::string* error);
 
         BehaviorTree* Tree() const { return tree.get(); }
         const std::string& Path() const { return path; }

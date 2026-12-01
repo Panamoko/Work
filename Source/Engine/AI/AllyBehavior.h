@@ -22,16 +22,27 @@ namespace uel {
     //   │   └ Follow (Task)     …… プレイヤーについて行く
     //   └ 後ろ：Hands (Selector)
     //         [S] WeaponUpkeep  …… 毎フレーム：撃つまでの時間・武器の時間・タクティカルリロード（AI/AllyHandTasks）
-    //       ├ Revive (Task)     [D] ReviveTarget が入っている …… 着いて止まっていれば起こす
     //       ├ Heal (Task)       [D] HealTarget が入っている   …… 回復の線をつなぐ
+    //       ├ Revive (Task)     [D] ReviveTarget が入っている …… 着いて止まっていれば起こす
     //       └ Shoot (Task)      [D] TargetActor が入っている  …… 撃てる時間になったら、見えるかを調べて撃つ
+    //     （Heal と Revive の順番は 2026-12-01 にユーザーが Heal を先に決めた。起こす相手がいる間は FindHealTarget が
+    //       HealTarget を空にするので、ふつうは Revive が動く）
     // 動きながら撃つ（起こしに駆け寄る間も撃つ）ので、動く枝と手の枝を SimpleParallel で並べる（12章の計画の形から変えた）。
     // 木の外（AllyComponent）に残るのは、木より先の確かめ（戦闘不能・追う相手・相手がまだ使えるか）と、HUD・アニメの値。
     //
     // Blackboard のキー（UE の BlackboardData）も、この木と一緒に決める（キーの名前は AllyComponent::kBB...）
     constexpr const char* kAllyBehaviorTreeName = "Ally";          // ファイル Data/AI/Ally.bt.json
 
-    std::shared_ptr<const BehaviorTree> GetAllyBehaviorTree();
+    // AI 仲間の木を返す（AI-7c から、AI ごとに木のファイルを選べる。AllyComponent の behaviorTree / roleTrees）。
+    // nameOrPath は名前（"Ally"）か Data/AI/... のパス。空なら既定の "Ally"。
+    // 木はパスごとに1つだけ読み、その木を使う AI 全員で共用する（UE でアセットを1回だけ読むのと同じ）。
+    // ファイルが変わっていれば（保存した時刻が違えば）読み直すので、エディタで保存した木は次の Play から使われる。
+    // 調べるのは AI が木を受け取るとき（Play の始めに1人1回）だけ。読めない・AI 仲間に使えない木なら、理由を VS の「出力」に
+    // [BT] で出して、C++ の既定の木を使う
+    std::shared_ptr<const BehaviorTree> GetAllyBehaviorTree(const std::string& nameOrPath = kAllyBehaviorTreeName);
+
+    // AI 仲間の Task・Service を使っている木か（種類の名前が "Ally" で始まる物。エディタが CheckAllyTree をかけるかを決める。AI-7c）
+    bool UsesAllyNodes(const BehaviorTree& tree);
 
     // AI 仲間の Task・Service を、種類の名前から作れる表に登録する（AI-6。読み込みとエディタの前に1回。2回呼んでもよい）
     void RegisterAllyBTNodes(BTNodeRegistry& registry);

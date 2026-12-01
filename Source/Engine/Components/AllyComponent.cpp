@@ -92,7 +92,8 @@ namespace uel {
     void AllyComponent::Update(GameContext& ctx)
     {
         if (!behavior.HasTree()) {      // 最初の1回だけ（Clone した物は木も Blackboard も複製されるので、もう一度は作らない）
-            std::shared_ptr<const BehaviorTree> tree = GetAllyBehaviorTree();
+            // 木は、受け持つロールの木か既定の木（AI-7c）。同じファイルの木は AI 全員で共用する
+            std::shared_ptr<const BehaviorTree> tree = GetAllyBehaviorTree(TreeName());
             InitBlackboard(*tree);
             behavior.SetTree(std::move(tree));
         }

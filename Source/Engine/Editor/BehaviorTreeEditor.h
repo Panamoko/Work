@@ -1,4 +1,5 @@
 #pragma once
+#include <string>
 
 namespace uel {
     class World;
@@ -18,5 +19,10 @@ namespace uel {
     //     （UE で PIE 中にデバッグする Actor を選ぶのと同じ）。右には Blackboard の今の値
     // activeWorld は、Play 中は Play 用の World（動いている AI 仲間を探す）。編集中は使わない
     void DrawBehaviorTreePanel(World& activeWorld, bool playing);
+
+    // 木のファイルを選ぶ欄（AI-7c。Inspector の AllyComponent が使う）。value は名前（"Ally" → Data/AI/Ally.bt.json）か Data/AI/... のパス。
+    // 一覧は Data/AI の *.bt.json（開いたときに探す）。allowEmpty なら「（既定の木）」＝空も選べる。
+    // 右の「開く」で、その木を「Behavior Tree」ウィンドウに開く。値を変えたら true
+    bool BehaviorTreeFileField(const char* label, std::string& value, bool allowEmpty);
 
 } // namespace uel

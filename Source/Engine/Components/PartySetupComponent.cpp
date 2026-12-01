@@ -75,8 +75,10 @@ namespace uel {
             Entity* ally = ctx.world.Get(id);
             if (!ally) continue;
             ally->name = std::string("Ally (") + RoleName(role) + ")";
-            if (!ally->GetComponent<AllyComponent>()) ally->AddComponent<AllyComponent>();   // Prefab に付け忘れていても動くように
+            AllyComponent* allyAI = ally->GetComponent<AllyComponent>();
+            if (!allyAI) allyAI = ally->AddComponent<AllyComponent>();   // Prefab に付け忘れていても動くように
             SetRole(*ally, role);
+            allyAI->AssignRole(role);       // AI がロールの木を選べるように（AI-7c。木を受け取る最初の Update より前）
             EnsureLifeState(*ally);
             if (auto* at = ally->GetComponent<TransformComponent>()) {
                 at->position = { pt->position.x - fx * spawnBack + rx * spawnSide * side,

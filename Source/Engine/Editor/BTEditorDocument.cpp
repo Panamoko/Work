@@ -96,6 +96,21 @@ namespace uel {
         return true;
     }
 
+    bool BTEditorDocument::SaveAs(const std::string& newPath, const std::string& treeName, std::string* error)
+    {
+        if (!tree) return SetError(error, "nothing is open");
+        if (!IsValid()) return SetError(error, problem);
+        if (changing) return SetError(error, "a change is in progress");
+        const std::string oldName = tree->Name();
+        tree->SetName(treeName);
+        if (!SaveBehaviorTree(*tree, newPath, error)) { tree->SetName(oldName); return false; }
+        path = newPath;
+        tree->SetSourcePath(newPath);
+        ++revision;
+        MarkSaved();
+        return true;
+    }
+
     void BTEditorDocument::MarkSaved()
     {
         savedJson = tree ? BehaviorTreeToJson(*tree) : std::string();

@@ -1,5 +1,5 @@
 {
-    "schemaVersion": 29,
+    "schemaVersion": 30,
     "entities": [
         {
             "name": "Camera",
@@ -159,7 +159,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Entity",
@@ -319,7 +323,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Player",
@@ -479,7 +487,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "GameRule",
@@ -639,7 +651,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "GuideRobot",
@@ -799,7 +815,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 00",
@@ -959,7 +979,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 01",
@@ -1119,7 +1143,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 02",
@@ -1279,7 +1307,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 03 STOP 1",
@@ -1439,7 +1471,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 04",
@@ -1599,7 +1635,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 05 STOP 2",
@@ -1759,7 +1799,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 06",
@@ -1919,7 +1963,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 07",
@@ -2079,7 +2127,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 08",
@@ -2239,7 +2291,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 09",
@@ -2399,7 +2455,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 10",
@@ -2559,7 +2619,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 11",
@@ -2719,7 +2783,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 12",
@@ -2879,7 +2947,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 13",
@@ -3039,7 +3111,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 14 STOP 3",
@@ -3199,7 +3275,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 15",
@@ -3359,7 +3439,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 16",
@@ -3519,7 +3603,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Guide 17 STOP 4 (Boss)",
@@ -3679,7 +3767,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Spawner 1",
@@ -3839,7 +3931,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Spawner 2",
@@ -3999,7 +4095,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Spawner 3",
@@ -4159,7 +4259,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Spawner 4 (Boss)",
@@ -4319,7 +4423,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "MP_Island2.glb",
@@ -11244,7 +11352,11 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         },
         {
             "name": "Entity",
@@ -11404,7 +11516,175 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
+        },
+        {
+            "name": "Ally",
+            "transform": {
+                "position": {
+                    "x": 0.0,
+                    "y": 0.0,
+                    "z": -5.079351425170898
+                },
+                "rotationEuler": {
+                    "x": 0.0,
+                    "y": -0.0,
+                    "z": 0.0
+                },
+                "scale": {
+                    "x": 0.699999988079071,
+                    "y": 0.699999988079071,
+                    "z": 0.699999988079071
+                }
+            },
+            "hasMesh": true,
+            "mesh": {
+                "assetId": "Data/Model/Character/Police Enforcer Var.glb",
+                "color": {
+                    "x": 1.0,
+                    "y": 1.0,
+                    "z": 1.0,
+                    "w": 1.0
+                },
+                "visible": false,
+                "firstPerson": false,
+                "hiddenSubmesh": [],
+                "submeshRole": []
+            },
+            "hasHP": true,
+            "hp": 100.0,
+            "maxHp": 100.0,
+            "hasOpponent": false,
+            "oppMoveSpeed": 2.0,
+            "oppStopRange": 1.2000000476837159,
+            "hasPlayer": false,
+            "hasSkinned": true,
+            "skAsset": "Data/Model/Character/steampunk_robot_-_police_enforcer_variant.glb",
+            "skClip": 0,
+            "skSpeed": 1.0,
+            "skLoop": true,
+            "skVisible": true,
+            "skColor": {
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0,
+                "w": 1.0
+            },
+            "skAnim": "",
+            "hasNavObs": false,
+            "navHalfX": 1.0,
+            "navHalfZ": 1.0,
+            "hasUI": false,
+            "uiTitle": "",
+            "uiSub": "",
+            "uiButton": "",
+            "uiNext": "",
+            "uiShowResult": false,
+            "hasRule": false,
+            "ruleWin": "",
+            "ruleLose": "",
+            "ruleDelay": 2.0,
+            "prefabPath": "Data/Prefabs/Ally.prefab.json",
+            "hasHitbox": true,
+            "hbBodyBottom": 0.0,
+            "hbBodyTop": 1.4199999570846558,
+            "hbBodyRadius": 0.3499999940395355,
+            "hbHeadHeight": 2.0,
+            "hbHeadRadius": 0.38999998569488528,
+            "hbHeadMul": 2.0,
+            "hasSpawner": false,
+            "spPrefab": "",
+            "spWaves": 3,
+            "spBase": 3,
+            "spInc": 2,
+            "spInterval": 0.800000011920929,
+            "spFirstDelay": 1.0,
+            "spWaveDelay": 3.0,
+            "spRadius": 2.0,
+            "hasShader": true,
+            "shMode": 2,
+            "shReceiveShadow": true,
+            "shSpecStrength": 0.9300000071525574,
+            "shRimStrength": 0.25,
+            "shRimPower": 1.850000023841858,
+            "shRimColor": {
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            "shToonThreshold": 0.0,
+            "shToonSoftness": 0.43700000643730166,
+            "shToonShade": {
+                "x": 0.6000000238418579,
+                "y": 0.6000000238418579,
+                "z": 0.699999988079071
+            },
+            "shOutlineWidth": 0.0,
+            "shOutlineColor": {
+                "x": 0.05000000074505806,
+                "y": 0.05000000074505806,
+                "z": 0.05000000074505806
+            },
+            "shToonTexSteps": 2.0,
+            "shToonTexSmooth": 0.0,
+            "shMetallic": 0.0,
+            "shRoughness": 0.5799999833106995,
+            "hasAnimator": true,
+            "anClip": 0,
+            "anSpeed": 1.0,
+            "anLoop": true,
+            "anBlendTime": 0.20000000298023225,
+            "anGraph": "Data/Anim/Player1.animgraph.json",
+            "skFpHide": "Torso.002_09",
+            "hasAlly": true,
+            "alMoveSpeed": 4.5,
+            "alFollowDist": 3.0,
+            "alResumeDist": 4.5,
+            "alRepath": 0.5,
+            "uiRoleSelect": false,
+            "hasParty": false,
+            "ptPrefab": "Data/Prefabs/Ally.prefab.json",
+            "ptBack": 2.0,
+            "ptSide": 1.5,
+            "alAtkRange": 25.0,
+            "alAtkDamage": 34.0,
+            "alAtkInterval": 0.800000011920929,
+            "alAimSpread": 2.0,
+            "alAimHeight": 1.600000023841858,
+            "alSearch": 0.30000001192092898,
+            "alReaction": 0.30000001192092898,
+            "hasGuide": false,
+            "gdSpeed": 2.0,
+            "gdSignal": 4.0,
+            "gdMarker": 2.200000047683716,
+            "hasGuidePt": false,
+            "gpOrder": 0,
+            "gpStop": false,
+            "spStop": 0,
+            "oppAtkRange": 1.5,
+            "oppAtkDamage": 10.0,
+            "oppAtkInterval": 1.0,
+            "hasBoss": false,
+            "bsName": "BOSS",
+            "mshNoCollision": [],
+            "hasNavBounds": false,
+            "nbHalfX": 50.0,
+            "nbHalfY": 10.0,
+            "nbHalfZ": 50.0,
+            "nbCell": 1.0,
+            "nbStep": 1.0,
+            "uiButton2": "",
+            "uiNext2": "",
+            "uiButton3": "",
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "Ally_Tank",
+            "alTreeDPS": "",
+            "alTreeSupport": ""
         }
     ]
 }

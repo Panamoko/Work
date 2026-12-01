@@ -1,5 +1,5 @@
 {
-    "schemaVersion": 23,
+    "schemaVersion": 30,
     "prefab": {
         "name": "Ally",
         "transform": {
@@ -129,11 +129,39 @@
         "ptBack": 2.0,
         "ptSide": 1.5,
         "alAtkRange": 25.0,
-        "alAtkDamage": 20.0,
+        "alAtkDamage": 34.0,
         "alAtkInterval": 0.800000011920929,
         "alAimSpread": 2.0,
         "alAimHeight": 1.600000023841858,
         "alSearch": 0.30000001192092898,
-        "alReaction": 0.30000001192092898
+        "alReaction": 0.30000001192092898,
+        "hasGuide": false,
+        "gdSpeed": 2.0,
+        "gdSignal": 4.0,
+        "gdMarker": 2.200000047683716,
+        "hasGuidePt": false,
+        "gpOrder": 0,
+        "gpStop": false,
+        "spStop": 0,
+        "oppAtkRange": 1.5,
+        "oppAtkDamage": 10.0,
+        "oppAtkInterval": 1.0,
+        "hasBoss": false,
+        "bsName": "BOSS",
+        "mshNoCollision": [],
+        "hasNavBounds": false,
+        "nbHalfX": 50.0,
+        "nbHalfY": 10.0,
+        "nbHalfZ": 50.0,
+        "nbCell": 1.0,
+        "nbStep": 1.0,
+        "uiButton2": "",
+        "uiNext2": "",
+        "uiButton3": "",
+        "uiNext3": "",
+        "alTree": "Ally",
+        "alTreeTank": "Ally_Tank",
+        "alTreeDPS": "",
+        "alTreeSupport": ""
     }
 }

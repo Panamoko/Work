@@ -1,0 +1,187 @@
+{
+  "version": 2,
+  "name": "Ally_Tank",
+  "blackboard": [
+    {
+      "name": "Leader",
+      "type": "Entity"
+    },
+    {
+      "name": "TargetActor",
+      "type": "Entity"
+    },
+    {
+      "name": "HealTarget",
+      "type": "Entity"
+    },
+    {
+      "name": "ReviveTarget",
+      "type": "Entity"
+    },
+    {
+      "name": "Incapacitated",
+      "type": "Bool"
+    }
+  ],
+  "root": {
+    "type": "SimpleParallel",
+    "name": "Root",
+    "x": 395.0,
+    "y": -22.0,
+    "props": {
+      "finishMode": "Immediate"
+    },
+    "services": [
+      {
+        "type": "AllyFindReviveTarget",
+        "name": "FindReviveTarget",
+        "interval": 0.3,
+        "props": {
+          "reviveKey": "ReviveTarget"
+        }
+      },
+      {
+        "type": "AllyFindTarget",
+        "name": "FindTarget",
+        "interval": 0.3,
+        "props": {
+          "targetKey": "TargetActor"
+        }
+      },
+      {
+        "type": "AllyFindHealTarget",
+        "name": "FindHealTarget",
+        "interval": 0.3,
+        "props": {
+          "healKey": "HealTarget",
+          "reviveKey": "ReviveTarget"
+        }
+      }
+    ],
+    "children": [
+      {
+        "type": "Selector",
+        "name": "Move",
+        "x": 174.5,
+        "y": 192.0,
+        "props": {},
+        "children": [
+          {
+            "type": "AllyMoveToRevive",
+            "name": "GoRevive",
+            "x": 0.0,
+            "y": 312.0,
+            "props": {
+              "reviveKey": "ReviveTarget"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "ReviveTarget is set",
+                "abort": "Both",
+                "inverse": false,
+                "props": {
+                  "key": "ReviveTarget",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          },
+          {
+            "type": "AllyFollow",
+            "name": "Follow",
+            "x": 349.0,
+            "y": 312.0,
+            "props": {
+              "leaderKey": "Leader",
+              "targetKey": "TargetActor",
+              "healKey": "HealTarget"
+            }
+          }
+        ]
+      },
+      {
+        "type": "Selector",
+        "name": "Hands",
+        "x": 740.5,
+        "y": 192.0,
+        "props": {},
+        "services": [
+          {
+            "type": "AllyWeaponUpkeep",
+            "name": "WeaponUpkeep",
+            "interval": 0.0,
+            "props": {
+              "targetKey": "TargetActor"
+            }
+          }
+        ],
+        "children": [
+          {
+            "type": "AllyHeal",
+            "name": "Heal",
+            "x": 528.0,
+            "y": 344.0,
+            "props": {
+              "healKey": "HealTarget"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "HealTarget is set",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "key": "HealTarget",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          },
+          {
+            "type": "AllyRevive",
+            "name": "Revive",
+            "x": 784.0,
+            "y": 377.0,
+            "props": {
+              "reviveKey": "ReviveTarget"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "ReviveTarget is set",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "key": "ReviveTarget",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          },
+          {
+            "type": "AllyShoot",
+            "name": "Shoot",
+            "x": 1058.0,
+            "y": 340.0,
+            "props": {
+              "targetKey": "TargetActor"
+            },
+            "decorators": [
+              {
+                "type": "Blackboard",
+                "name": "TargetActor is set",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "key": "TargetActor",
+                  "query": "IsSet"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

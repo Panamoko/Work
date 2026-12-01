@@ -6,6 +6,7 @@
 #include "Engine/Config/EngineConfig.h"
 #include "Engine/Scene/World.h"
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -174,9 +175,9 @@ namespace uel {
         void OpenFile(const std::string& path)
         {
             RegisterAllyBTNodes(GetBTNodeRegistry());       // AI 仲間のノードの種類（2回呼んでもよい）
-            // AI 仲間の木（Data/AI/Ally.bt.json）は、AllyComponent が使うキーも要る（ゲームが読むときと同じ確かめ。AI-7b-2）
-            if (path == BehaviorTreePathFromName(kAllyBehaviorTreeName)) g.doc.SetExtraCheck(&CheckAllyTree);
-            else g.doc.SetExtraCheck(nullptr);
+            // AI 仲間のノードを使う木は、AllyComponent が使うキーも要る（ゲームが読むときと同じ確かめ。AI-7b-2）。
+            // AI-7c から AI ごとにどのファイルでも選べるので、ファイルの名前ではなく、中のノードの種類で決める
+            g.doc.SetExtraCheck([](const BehaviorTree& t, std::string* why) { return !UsesAllyNodes(t) || CheckAllyTree(t, why); });
             std::string err;
             g.loaded = true;
             g.editError.clear();
@@ -216,6 +217,28 @@ namespace uel {
                     g.files.push_back((dir / name).generic_string());
             }
             std::sort(g.files.begin(), g.files.end());
+        }
+
+        // Data/AI/<名前>.bt.json なら名前だけ（"Ally"）、それ以外はパスのまま（AllyComponent に入れる値。AI-7c）
+        std::string TreeNameFromPath(const std::string& path)
+        {
+            std::string name = std::filesystem::path(path).filename().string();
+            if (name.size() > 8 && name.compare(name.size() - 8, 8, ".bt.json") == 0) name.resize(name.size() - 8);
+            return (BehaviorTreePathFromName(name) == path) ? name : path;
+        }
+
+        // 別名で保存（AI-7c）：名前は英数字と _ - だけ（パスに使うので）。同じ名前のファイルがあれば断る
+        bool SaveAsName(const std::string& name, std::string& error)
+        {
+            if (name.empty()) { error = u8"名前が空です"; return false; }
+            for (char c : name)
+                if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-')) { error = u8"名前に使えるのは英数字と _ - だけです"; return false; }
+            const std::string path = BehaviorTreePathFromName(name);
+            std::error_code ec;
+            if (std::filesystem::exists(path, ec)) { error = u8"同じ名前のファイルがあります：" + path; return false; }
+            if (!g.doc.SaveAs(path, name, &error)) return false;
+            g.message = u8"「" + path + u8"」に保存しました（Inspector の AllyComponent で選べます）";
+            return true;
         }
 
         // 新しい子の位置：親の下の段の、今の子のいちばん右の隣（左右の位置で順番が決まるので、最後の子になる）
@@ -440,8 +463,30 @@ namespace uel {
         ImGui::SameLine();
         if (ToolButton(u8"保存", g.doc.IsOpen() && g.doc.IsDirty() && g.doc.IsValid() && !busy)) {
             std::string err;
-            if (g.doc.Save(&err)) { g.message = u8"保存しました（次の Play から AI がこの木で動きます）"; g.editError.clear(); }
+            if (g.doc.Save(&err)) { g.message = u8"保存しました（この木を使う AI は、次の Play から使います）"; g.editError.clear(); }
             else g.editError = err;
+        }
+        // 別名で保存（AI-7c）：今の木を Data/AI/<名前>.bt.json に写し、以後はそちらを直す（ロールごとの木を作るときに使う）
+        static char saveAsName[64] = "";
+        static std::string saveAsError;
+        ImGui::SameLine();
+        if (ToolButton(u8"別名で保存", g.doc.IsOpen() && g.doc.IsValid() && !busy)) {
+            std::snprintf(saveAsName, sizeof(saveAsName), "%s_Copy", TreeNameFromPath(path).c_str());
+            saveAsError.clear();
+            ImGui::OpenPopup("bt_save_as");
+        }
+        if (ImGui::BeginPopup("bt_save_as")) {
+            ImGui::TextUnformatted(u8"新しい木の名前（Data/AI/<名前>.bt.json に保存）");
+            ImGui::SetNextItemWidth(260.0f);
+            if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+            const bool enter = ImGui::InputText("##bt_save_as_name", saveAsName, sizeof(saveAsName), ImGuiInputTextFlags_EnterReturnsTrue);
+            if (ImGui::Button(u8"保存") || enter) {
+                if (SaveAsName(saveAsName, saveAsError)) { g.editError.clear(); ImGui::CloseCurrentPopup(); }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(u8"やめる")) ImGui::CloseCurrentPopup();
+            if (!saveAsError.empty()) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kErrorCol), "%s", saveAsError.c_str());
+            ImGui::EndPopup();
         }
         ImGui::SameLine();
         if (ToolButton(u8"元に戻す", g.doc.CanUndo() && !busy)) { g.doc.Undo(); Select(-1, nullptr); g.message.clear(); g.editError.clear(); }
@@ -644,6 +689,35 @@ namespace uel {
         ImGui::EndChild();
 
         ImGui::End();
+    }
+
+    // 木のファイルを選ぶ欄（AI-7c。Inspector の AllyComponent）。[一覧] [開く] ラベル の順に並べる
+    bool BehaviorTreeFileField(const char* label, std::string& value, bool allowEmpty)
+    {
+        bool changed = false;
+        ImGui::PushID(label);
+        const ImGuiStyle& st = ImGui::GetStyle();
+        const float openW = ImGui::CalcTextSize(u8"開く").x + st.FramePadding.x * 2.0f;
+        ImGui::SetNextItemWidth((std::max)(80.0f, ImGui::CalcItemWidth() - openW - st.ItemInnerSpacing.x));
+        if (ImGui::BeginCombo("##tree", value.empty() ? u8"（既定の木）" : value.c_str())) {
+            if (ImGui::IsWindowAppearing()) ScanFiles();        // 開いたときだけフォルダを見る
+            if (allowEmpty && ImGui::Selectable(u8"（既定の木）", value.empty()) && !value.empty()) { value.clear(); changed = true; }
+            for (const std::string& f : g.files) {
+                const std::string name = TreeNameFromPath(f);
+                if (ImGui::Selectable(name.c_str(), name == value || f == value) && name != value) { value = name; changed = true; }
+            }
+            if (g.files.empty()) ImGui::TextDisabled(u8"Data/AI に .bt.json がありません");
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine(0.0f, st.ItemInnerSpacing.x);
+        if (ToolButton(u8"開く", !value.empty())) {         // 「Behavior Tree」ウィンドウに開く（保存していない変更があれば確かめる）
+            RequestOpen(BehaviorTreePathFromName(value));
+            ImGui::SetWindowFocus("Behavior Tree");
+        }
+        ImGui::SameLine(0.0f, st.ItemInnerSpacing.x);
+        ImGui::TextUnformatted(label);
+        ImGui::PopID();
+        return changed;
     }
 
 } // namespace uel

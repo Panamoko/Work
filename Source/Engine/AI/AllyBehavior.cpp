@@ -7,7 +7,10 @@
 #include "Engine/Components/AllyComponent.h"
 #include "Engine/Serialization/BehaviorTreeSerializer.h"
 #include <cassert>
+#include <cstring>
+#include <filesystem>
 #include <string>
+#include <unordered_map>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -84,15 +87,17 @@ namespace uel {
             .Decorate<BTDecorator_Blackboard>("ReviveTarget is set", kRevive, BTBlackboardQuery::IsSet, BTAbortMode::Both);
         move.Add<BTTask_AllyFollow>("Follow", kLeader, kTarget, kHeal);
 
-        // 後ろ：手。優先度は 起こす → 回復 → 撃つ（AI-2 までの if / else と同じ）。どの Task も1フレームの仕事をしてすぐ終わるので、
-        // Hands は毎フレーム前の子から選び直す（AI/AllyHandTasks の説明）。Decorator は入るときに調べるだけ（止め方 None）。
+        // 後ろ：手。優先度は 回復 → 起こす → 撃つ（ファイル Data/AI/Ally.bt.json と同じ順。2026-12-01 にユーザーが回復を先に決めた。
+        // 起こす相手がいる間は FindHealTarget が HealTarget を空にするので、ふつうは起こすほうが動く）。
+        // どの Task も1フレームの仕事をしてすぐ終わるので、Hands は毎フレーム前の子から選び直す（AI/AllyHandTasks の説明）。
+        // Decorator は入るときに調べるだけ（止め方 None）。
         // WeaponUpkeep は間隔 0（毎フレーム）：撃つまでの時間・武器の時間・タクティカルリロード（回復・撃つより先に動く）
         BTSelector& hands = root.Add<BTSelector>("Hands");
         hands.Serve<BTService_AllyWeaponUpkeep>("WeaponUpkeep", kTarget);
-        hands.Add<BTTask_AllyRevive>("Revive", kRevive)
-            .Decorate<BTDecorator_Blackboard>("ReviveTarget is set", kRevive, BTBlackboardQuery::IsSet);
         hands.Add<BTTask_AllyHeal>("Heal", kHeal)
             .Decorate<BTDecorator_Blackboard>("HealTarget is set", kHeal, BTBlackboardQuery::IsSet);
+        hands.Add<BTTask_AllyRevive>("Revive", kRevive)
+            .Decorate<BTDecorator_Blackboard>("ReviveTarget is set", kRevive, BTBlackboardQuery::IsSet);
         hands.Add<BTTask_AllyShoot>("Shoot", kTarget)
             .Decorate<BTDecorator_Blackboard>("TargetActor is set", kTarget, BTBlackboardQuery::IsSet);
 
@@ -117,22 +122,55 @@ namespace uel {
         return true;
     }
 
-    std::shared_ptr<const BehaviorTree> GetAllyBehaviorTree()
+    bool UsesAllyNodes(const BehaviorTree& tree)
     {
-        static const std::shared_ptr<const BehaviorTree> tree = [] {
-            RegisterAllyBTNodes(GetBTNodeRegistry());
-            const std::string path = BehaviorTreePathFromName(kAllyBehaviorTreeName);
-            std::string error;
-            std::shared_ptr<BehaviorTree> loaded = LoadBehaviorTree(path, &error);
-            if (loaded && CheckAllyTree(*loaded, &error)) {
-                Log("loaded " + path);
-                return std::shared_ptr<const BehaviorTree>(loaded);
-            }
+        auto isAlly = [](const char* type) { return std::strncmp(type, "Ally", 4) == 0; };
+        for (int i = 0; i < tree.NodeCount(); ++i) {
+            const BTNode& n = tree.NodeAt(i);
+            if (isAlly(n.TypeName())) return true;
+            for (int s = 0; s < n.ServiceCount(); ++s) if (isAlly(n.ServiceAt(s).TypeName())) return true;
+        }
+        return false;
+    }
+
+    // 読んだ木を、パスごとに覚えておく（AI-7c）。ファイルを保存した時刻も覚え、変わっていれば読み直す
+    // （エディタで保存した木を、アプリを起動し直さずに次の Play から使うため。AI-7b-1 までは1回読んだら読み直さなかった）
+    std::shared_ptr<const BehaviorTree> GetAllyBehaviorTree(const std::string& nameOrPath)
+    {
+        struct Cached {
+            bool hadFile = false;
+            std::filesystem::file_time_type time{};
+            std::shared_ptr<const BehaviorTree> tree;
+        };
+        static std::unordered_map<std::string, Cached> cache;
+        static std::shared_ptr<const BehaviorTree> builtIn;     // C++ の既定の木（読めない木の代わり。1つを共用）
+
+        RegisterAllyBTNodes(GetBTNodeRegistry());
+        const std::string path = BehaviorTreePathFromName(nameOrPath.empty() ? std::string(kAllyBehaviorTreeName) : nameOrPath);
+        std::error_code ec;
+        const std::filesystem::file_time_type time = std::filesystem::last_write_time(path, ec);
+        const bool hasFile = !ec;
+        auto it = cache.find(path);
+        if (it != cache.end() && it->second.hadFile == hasFile && (!hasFile || it->second.time == time))
+            return it->second.tree;     // 前と同じファイル：読んだ木をそのまま使う
+
+        Cached entry;
+        entry.hadFile = hasFile;
+        entry.time = time;
+        std::string error;
+        std::shared_ptr<BehaviorTree> loaded = LoadBehaviorTree(path, &error);
+        if (loaded && CheckAllyTree(*loaded, &error)) {
+            Log("loaded " + path);
+            entry.tree = loaded;
+        }
+        else {
             // 読めない（ファイルが無い・形がおかしい）：理由を出して、C++ の既定の木を使う（ゲームは止めない）
             Log(error + " -> using the built-in ally tree");
-            return std::shared_ptr<const BehaviorTree>(BuildDefaultAllyTree());
-            }();
-        return tree;
+            if (!builtIn) builtIn = BuildDefaultAllyTree();
+            entry.tree = builtIn;
+        }
+        cache[path] = entry;
+        return entry.tree;
     }
 
 } // namespace uel

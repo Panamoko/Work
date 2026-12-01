@@ -29,6 +29,7 @@
 #include "Engine/Components/GuidePointComponent.h"
 #include "Engine/Components/BossComponent.h"
 #include "Engine/Components/NavBoundsComponent.h"
+#include "Engine/Editor/BehaviorTreeEditor.h"
 
 #include <imgui.h>
 #include <cctype>
@@ -656,6 +657,16 @@ namespace uel {
                 ImGui::DragFloat(u8"敵を選び直す間隔", &al->searchInterval, 0.05f, 0.05f, 5.0f, u8"%.2f 秒");
                 ImGui::DragFloat(u8"構える時間", &al->reactionTime, 0.05f, 0.0f, 5.0f, u8"%.2f 秒");
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip(u8"新しい敵を選んでから、最初に撃つまでの時間");
+
+                // 判断の木（Behavior Tree。Data/AI/<名前>.bt.json。AI-7c）。ロールの木が（既定の木）なら、既定の木を使う
+                ImGui::Separator();
+                ImGui::TextUnformatted(u8"判断の木（Behavior Tree）");
+                BehaviorTreeFileField(u8"既定の木", al->behaviorTree, false);
+                for (int r = 0; r < kRoleCount; ++r) {
+                    char label[48];
+                    std::snprintf(label, sizeof(label), u8"%s の木", RoleName(static_cast<Role>(r)));
+                    BehaviorTreeFileField(label, al->roleTrees[r], true);
+                }
             }
             ImGui::PopID();
         }

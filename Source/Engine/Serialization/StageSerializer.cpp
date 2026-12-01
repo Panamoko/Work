@@ -61,7 +61,7 @@ namespace uel {
         };
 
         // 読み込み中ファイルの schemaVersion（保存時は最新）。古い版に無い項目は読まない
-        constexpr int kSchemaLatest = 29;
+        constexpr int kSchemaLatest = 30;
         int g_loadSchema = kSchemaLatest;
 
         // 版 12〜15 のファイルは「Specular Power」で保存されている。版 16 からの roughness に換算する。
@@ -125,6 +125,8 @@ namespace uel {
             bool  hasNavBounds = false; float nbHalfX = 50.0f, nbHalfY = 10.0f, nbHalfZ = 50.0f, nbCell = 1.0f, nbStep = 1.0f;
             // ScreenUI の2つ目・3つ目のボタン（v29。5-5c）。版 28 以前のファイルは空のまま＝ボタン1つ
             std::string uiButton2, uiNext2, uiButton3, uiNext3;
+            // AI 仲間の Behavior Tree の木（v30。AI-7c）。版 29 以前のファイルは既定の "Ally"、ロールの木は空（＝既定の木）
+            std::string alTree = "Ally", alTreeTank, alTreeDPS, alTreeSupport;
             template<class A> void serialize(A& ar) {
                 ar(CEREAL_NVP(name), CEREAL_NVP(transform), CEREAL_NVP(hasMesh), CEREAL_NVP(mesh),
                     CEREAL_NVP(hasHP), CEREAL_NVP(hp), CEREAL_NVP(maxHp),
@@ -181,6 +183,8 @@ namespace uel {
                         CEREAL_NVP(nbCell), CEREAL_NVP(nbStep));                                                // v28
                 if (g_loadSchema >= 29)
                     ar(CEREAL_NVP(uiButton2), CEREAL_NVP(uiNext2), CEREAL_NVP(uiButton3), CEREAL_NVP(uiNext3));  // v29
+                if (g_loadSchema >= 30)
+                    ar(CEREAL_NVP(alTree), CEREAL_NVP(alTreeTank), CEREAL_NVP(alTreeDPS), CEREAL_NVP(alTreeSupport));   // v30
             }
         };
 
@@ -218,6 +222,10 @@ namespace uel {
                 ed.alAtkRange = al->attackRange; ed.alAtkInterval = al->attackInterval;     // alAtkDamage は初期値のまま書く（3-5 から使っていない）
                 ed.alAimSpread = al->aimSpread; ed.alAimHeight = al->aimHeight;
                 ed.alSearch = al->searchInterval; ed.alReaction = al->reactionTime;
+                ed.alTree = al->behaviorTree;                                               // v30（AI-7c）
+                ed.alTreeTank = al->roleTrees[static_cast<int>(Role::Tank)];
+                ed.alTreeDPS = al->roleTrees[static_cast<int>(Role::DPS)];
+                ed.alTreeSupport = al->roleTrees[static_cast<int>(Role::Support)];
             }
             if (e.GetComponent<PlayerComponent>()) ed.hasPlayer = true;
             if (auto* sk = e.GetComponent<SkinnedMeshComponent>()) {
@@ -319,6 +327,10 @@ namespace uel {
                 al->attackRange = ed.alAtkRange; al->attackInterval = ed.alAtkInterval;     // alAtkDamage は読むが使わない（3-5）
                 al->aimSpread = ed.alAimSpread; al->aimHeight = ed.alAimHeight;
                 al->searchInterval = ed.alSearch; al->reactionTime = ed.alReaction;
+                al->behaviorTree = ed.alTree;                                               // v30（AI-7c）
+                al->roleTrees[static_cast<int>(Role::Tank)] = ed.alTreeTank;
+                al->roleTrees[static_cast<int>(Role::DPS)] = ed.alTreeDPS;
+                al->roleTrees[static_cast<int>(Role::Support)] = ed.alTreeSupport;
             }
             if (ed.hasPlayer)   e.AddComponent<PlayerComponent>();
             if (ed.hasSkinned) {
