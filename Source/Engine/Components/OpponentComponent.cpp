@@ -10,6 +10,7 @@
 #include "Engine/Graphics/Mesh.h"
 #include "Engine/Physics/GroundQuery.h"
 #include "Engine/AI/EngineNavGrid.h"
+#include "Engine/AI/AIStimulus.h"
 #include <cmath>
 #include <memory>
 
@@ -188,8 +189,12 @@ namespace uel {
                 }
                 else if (hitTimer <= 0.0f) { hitNow = true; hitTimer = -1.0f; }
 
-                if (hitNow && target && distTarget <= attackRange * 1.25f)    // 少し離れたくらいでは外れない（振っている間に逃げ切れば外れる）
-                    if (auto* thp = target->GetComponent<HPComponent>()) thp->hp -= attackDamage;
+                if (hitNow && target && distTarget <= attackRange * 1.25f) {   // 少し離れたくらいでは外れない（振っている間に逃げ切れば外れる）
+                    if (auto* thp = target->GetComponent<HPComponent>()) {
+                        thp->hp -= attackDamage;
+                        ReportDamageEvent(ctx.world, target->id, self.id, t->position);     // 殴られた相手の AI に知らせる（AI-8b）
+                    }
+                }
             }
         }
 

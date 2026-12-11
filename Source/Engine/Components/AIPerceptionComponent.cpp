@@ -3,6 +3,7 @@
 #include "Engine/Game/GameContext.h"
 #include "Engine/Scene/World.h"
 #include "Engine/AI/AllyQueries.h"
+#include "Engine/AI/AIStimulus.h"
 #include <algorithm>
 #include <cmath>
 
@@ -36,6 +37,60 @@ namespace uel {
     {
         known.clear();
         timer = 0.0f;       // 起き上がったら、すぐ調べ直す
+        stimulusReady = false;  // 倒れている間の出来事は聞かない（起き上がったら、その時の最新から読む。AI-8b）
+        recentNoises.clear();
+    }
+
+    // id が狙える敵なら「知っている」にする（AI-8b）。見えている相手は、見えている情報のほうが新しいので変えない
+    void AIPerceptionComponent::KnowIfEnemy(GameContext& ctx, EntityId id, AISense sense)
+    {
+        Entity* e = ctx.world.Get(id);
+        if (!e || e == &ctx.self || !allyai::IsTargetable(ctx.self, *e)) return;
+        const TransformComponent* et = e->GetComponent<TransformComponent>();
+        if (!et) return;
+        PerceivedActor* p = FindMutable(id);
+        if (!p) { known.push_back(PerceivedActor{}); p = &known.back(); p->id = id; }
+        if (p->visible) return;
+        p->lastKnownPos = et->position;
+        p->age = 0.0f;
+        p->sense = sense;
+    }
+
+    // まだ読んでいない出来事を読む（AI-8b）。毎フレーム呼ぶ（読むだけなので軽い。1フレームに起きる出来事は数個）
+    //   音（Noise）：聞こえる距離（hearingRange × 音の大きさ）の中なら、音を出した人と「何についての音か」の相手のうち、敵を知る。
+    //               味方の銃声なら、撃たれている敵を知る（L4D のボットが、仲間の撃っている方を見るのと同じ）
+    //   攻撃（Damage）：殴られたのが自分なら、殴った敵を知る（向きや距離に関係なく）
+    void AIPerceptionComponent::ReadStimuli(GameContext& ctx, const XMFLOAT3& ear)
+    {
+        static constexpr float kNoiseShowTime = 1.0f;   // 表示の輪を出しておく時間（秒。static にするとラムダの中から使える）
+        for (HeardNoise& n : recentNoises) n.age += ctx.dt;
+        recentNoises.erase(std::remove_if(recentNoises.begin(), recentNoises.end(),
+            [](const HeardNoise& n) { return n.age > kNoiseShowTime; }), recentNoises.end());
+
+        const std::uint32_t latest = LatestStimulusSeq();
+        if (!stimulusReady) {                       // 初めて：今から後の出来事だけを聞く
+            lastStimulus = latest;
+            stimulusReady = true;
+            return;
+        }
+        for (std::uint32_t seq = lastStimulus + 1; seq <= latest; ++seq) {
+            const AIStimulus* s = FindStimulus(seq);
+            if (!s || s->world != &ctx.world) continue;     // 上書きされた・ほかの World の出来事
+            if (s->type == AIStimulusType::Noise) {
+                if (!useHearing) continue;
+                const float dx = s->location.x - ear.x, dy = s->location.y - ear.y, dz = s->location.z - ear.z;
+                const float range = hearingRange * s->loudness;
+                if (dx * dx + dy * dy + dz * dz > range * range) continue;     // 聞こえない（平方根を取らずに比べる）
+                if (recentNoises.size() < 8) recentNoises.push_back(HeardNoise{ s->location, 0.0f });
+                KnowIfEnemy(ctx, s->instigator, AISense::Hearing);
+                KnowIfEnemy(ctx, s->subject, AISense::Hearing);
+            }
+            else if (s->type == AIStimulusType::Damage) {
+                if (!useDamage || s->subject != ctx.self.id) continue;     // 殴られたのが自分のときだけ
+                KnowIfEnemy(ctx, s->instigator, AISense::Damage);
+            }
+        }
+        lastStimulus = latest;
     }
 
     // 1フレームの流れ：
@@ -54,6 +109,9 @@ namespace uel {
             const Entity* e = ctx.world.Get(p.id);
             return !e || !IsTargetable(self, *e) || (!p.visible && p.age > maxAge);
             }), known.end());
+
+        // 1b) 聞く・攻撃された（AI-8b）：まだ読んでいない出来事を、毎フレーム読む（視覚と違って線を飛ばさないので軽い）
+        ReadStimuli(ctx, eye);
 
         timer -= ctx.dt;
         if (timer > 0.0f) return;
@@ -109,5 +167,6 @@ namespace uel {
         }
         traceCursor = (start + traces) % n;
     }
+
 
 } // namespace uel

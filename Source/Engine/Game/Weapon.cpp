@@ -2,6 +2,7 @@
 #include "Engine/Game/WeaponTrace.h"
 #include "Engine/Game/GameContext.h"
 #include "Engine/Scene/Entity.h"
+#include "Engine/AI/AIStimulus.h"
 #include <cmath>
 
 using namespace DirectX;
@@ -79,6 +80,7 @@ namespace uel {
         }
 
         const int pellets = (stats.pellets > 0) ? stats.pellets : 1;
+        EntityId firstHit;      // 1発目が当たった物（銃声で AI に「何を撃っているか」を知らせる。AI-8b）
         for (int i = 0; i < pellets; ++i) {
             const XMFLOAT3 d = SpreadDirection(dir, stats.spreadDeg, state.rng);
             const ShotHit hit = TraceShot(ctx, origin, d, stats.range);
@@ -87,17 +89,20 @@ namespace uel {
                 if (hit.headshot) result.headshot = true;
             }
             if (i == 0) {
+                if (hit.entity) firstHit = hit.entity->id;
                 const float len = hit.entity ? hit.distance : stats.range;
                 result.end = { origin.x + d.x * len, origin.y + d.y * len, origin.z + d.z * len };
             }
         }
 
+        ReportNoiseEvent(ctx.world, origin, 1.0f, ctx.self.id, firstHit);     // 銃声（近くの AI が聞く。AI-8b）
         result.fired = true;
         state.ammo -= 1;
         state.cooldown = stats.fireInterval;
         if (state.ammo <= 0) StartReload(stats, state);             // 撃ち切った：自動でリロード
         return result;
     }
+
 
     XMFLOAT3 SpreadDirection(const XMFLOAT3& dir, float spreadDeg, std::uint32_t& rng)
     {

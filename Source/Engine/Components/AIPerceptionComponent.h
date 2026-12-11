@@ -1,3 +1,6 @@
+// 【どこへ】Components/AIPerceptionComponent.h の中身を全部消して、下を全部貼る（ファイル全体の差し替え）。
+// 変えた所は「AI-8b」と書いたコメントの付いた行（設定3つ・RecentNoises・ReadStimuli・KnowIfEnemy・覚えておく値3つ）。ほかは今のファイルと同じ。
+// ===== ここから下を貼る =====
 #pragma once
 #include "Engine/Components/Component.h"
 #include "Engine/Scene/EntityId.h"
@@ -9,7 +12,7 @@
 namespace uel {
     struct GameContext;
 
-    // どの感覚で知ったか（UE の AISense）。AI-8a は視覚だけ。聞く・攻撃されたは AI-8b
+    // どの感覚で知ったか（UE の AISense）。AI-8a で視覚、AI-8b で聞く・攻撃された
     enum class AISense : std::uint8_t { Sight, Hearing, Damage };
     const char* AISenseName(AISense sense);
 
@@ -50,6 +53,11 @@ namespace uel {
         float updateInterval = 0.2f;        // 調べる間隔（秒）
         int   maxTracesPerUpdate = 4;       // 1回に調べる線の本数の上限
 
+        // ---- 聞く・攻撃された の設定（AI-8b。UE の AISenseConfig_Hearing / AISenseConfig_Damage）----
+        float hearingRange = 30.0f;         // この距離（m）より近い音が聞こえる（音の大きさ loudness を掛ける）
+        bool  useHearing = true;            // 音で敵を知る（味方の銃声で、撃たれている敵を知る）
+        bool  useDamage = true;             // 攻撃されて、攻撃した敵を知る（後ろにいても）
+
         // 1フレーム進める。eye は目の位置、yawDeg は体の向き（度。Transform の rotationEuler.y）。持ち主が判断より先に呼ぶ
         void Tick(GameContext& ctx, const DirectX::XMFLOAT3& eye, float yawDeg);
         // 全部忘れる（戦闘不能になったとき）
@@ -64,8 +72,16 @@ namespace uel {
         const DirectX::XMFLOAT3& LastEye() const { return lastEye; }
         float LastYaw() const { return lastYaw; }
 
+        // 表示用：最近聞こえた音（場所と、聞いてからの秒数。AI-8b）。F3 の輪に使う
+        struct HeardNoise { DirectX::XMFLOAT3 location; float age; };
+        const std::vector<HeardNoise>& RecentNoises() const { return recentNoises; }
+
     private:
         PerceivedActor* FindMutable(EntityId id);
+        // まだ読んでいない出来事（AI/AIStimulus）を読んで、聞こえた音・攻撃された相手を知る（AI-8b）
+        void ReadStimuli(GameContext& ctx, const DirectX::XMFLOAT3& ear);
+        // id が狙える敵なら「知っている」にする（見えていない相手の位置と時間を新しくする。AI-8b）
+        void KnowIfEnemy(GameContext& ctx, EntityId id, AISense sense);
 
         std::vector<PerceivedActor> known;
         std::vector<EntityId> candidates;   // 調べる相手（距離と角度に入った敵）。毎回作り直すが、入れ物は使い回す
@@ -73,6 +89,10 @@ namespace uel {
         int   traceCursor = 0;              // 線を飛ばす順番（調べきれなかった相手を、次の回に先に調べる）
         DirectX::XMFLOAT3 lastEye{ 0.0f, 0.0f, 0.0f };
         float lastYaw = 0.0f;
+        // 出来事を読んだ所（AI-8b）
+        std::uint32_t lastStimulus = 0;         // 最後に読んだ出来事の番号
+        bool          stimulusReady = false;    // false：次の Tick で「今の最新の番号」から読み始める（前の Play の出来事を聞かない）
+        std::vector<HeardNoise> recentNoises;   // 表示用（1 秒で消す。8 個まで）
     };
 
 } // namespace uel

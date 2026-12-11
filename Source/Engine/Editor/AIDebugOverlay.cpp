@@ -184,6 +184,8 @@ namespace uel {
         const ImU32 kSightCol = IM_COL32(120, 200, 255, 160);     // 視野の扇
         const ImU32 kSeenCol = IM_COL32(120, 230, 140, 255);      // 今見えている相手
         const ImU32 kMemoryCol = IM_COL32(255, 210, 80, 255);     // 見えなくなったが覚えている相手
+        const ImU32 kHeardCol = IM_COL32(200, 150, 255, 255);     // 音で知った相手・聞こえた音の輪（AI-8b）
+        const ImU32 kHitCol = IM_COL32(255, 110, 100, 255);       // 攻撃されて知った相手（AI-8b）
 
         // 3D の線を1本（黒い縁＋色）
         void Line3D(ImDrawList* dl, const OverlayView& v, FXMMATRIX vp, const XMFLOAT3& a, const XMFLOAT3& b, ImU32 col, float width)
@@ -219,6 +221,16 @@ namespace uel {
                 Line3D(dl, v, vp, onGround(a0, pc.nearRadius), onGround(a1, pc.nearRadius), kSightCol, 1.0f);
             }
 
+            // 聞こえた音（AI-8b）：音の出た所に、1 秒かけて広がりながら薄くなる紫の輪
+            for (const AIPerceptionComponent::HeardNoise& n : pc.RecentNoises()) {
+                const float r = 0.5f + n.age * 2.5f;
+                const int alpha = static_cast<int>(255.0f * (std::max)(0.0f, 1.0f - n.age));
+                const ImU32 col = (kHeardCol & 0x00FFFFFFu) | (static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT);
+                auto around = [&](float angle) { return XMFLOAT3{ n.location.x + std::sin(angle) * r, n.location.y, n.location.z + std::cos(angle) * r }; };
+                for (int i = 0; i < kArcSegments; ++i)
+                    Line3D(dl, v, vp, around(6.2831853f * i / kArcSegments), around(6.2831853f * (i + 1) / kArcSegments), col, 1.5f);
+            }
+
             // 知っている相手
             const XMFLOAT3 eye = pc.LastEye();
             for (const PerceivedActor& p : pc.Known()) {
@@ -228,13 +240,15 @@ namespace uel {
                     Line3D(dl, v, vp, eye, Chest(*et), kSeenCol, 2.0f);
                     continue;
                 }
+                // 色は知った感覚で変える（AI-8b）：見失った＝黄、音＝紫、攻撃された＝赤
+                const ImU32 col = (p.sense == AISense::Hearing) ? kHeardCol : (p.sense == AISense::Damage) ? kHitCol : kMemoryCol;
                 const XMFLOAT3 last{ p.lastKnownPos.x, p.lastKnownPos.y + 1.0f, p.lastKnownPos.z };
-                Line3D(dl, v, vp, eye, last, kMemoryCol, 1.0f);
+                Line3D(dl, v, vp, eye, last, col, 1.0f);
                 ImVec2 s;
                 if (Project(v, vp, last, s)) {          // 最後に知った位置に ×
                     const float r = 6.0f;
-                    dl->AddLine(ImVec2(s.x - r, s.y - r), ImVec2(s.x + r, s.y + r), kMemoryCol, 2.0f);
-                    dl->AddLine(ImVec2(s.x - r, s.y + r), ImVec2(s.x + r, s.y - r), kMemoryCol, 2.0f);
+                    dl->AddLine(ImVec2(s.x - r, s.y - r), ImVec2(s.x + r, s.y + r), col, 2.0f);
+                    dl->AddLine(ImVec2(s.x - r, s.y + r), ImVec2(s.x + r, s.y - r), col, 2.0f);
                 }
             }
         }
@@ -244,7 +258,7 @@ namespace uel {
         {
             Row& head = AddRow(0.0f, kHeadCol, kDimCol);
             snprintf(head.left, sizeof(head.left), "Perception");
-            snprintf(head.right, sizeof(head.right), "sight %.0fm  %.0fdeg", pc.sightRadius, pc.peripheralAngle);
+            snprintf(head.right, sizeof(head.right), "sight %.0fm  %.0fdeg  hear %.0fm", pc.sightRadius, pc.peripheralAngle, pc.hearingRange);
             if (pc.Known().empty()) {
                 Row& r = AddRow(14.0f, kDimCol, kDimCol);
                 snprintf(r.left, sizeof(r.left), "(none)");
@@ -252,11 +266,14 @@ namespace uel {
             }
             for (const PerceivedActor& p : pc.Known()) {
                 const Entity* e = world.Get(p.id);
-                Row& r = AddRow(14.0f, kTextCol, p.visible ? kSeenCol : kMemoryCol);
+                // 見えていない相手は、どの感覚で知ったかで書き分ける（AI-8b）：視覚で見失った＝MEMORY、音＝HEARD、攻撃された＝HIT BY
+                const bool heard = !p.visible && p.sense == AISense::Hearing;
+                const bool hit = !p.visible && p.sense == AISense::Damage;
+                Row& r = AddRow(14.0f, kTextCol, p.visible ? kSeenCol : heard ? kHeardCol : hit ? kHitCol : kMemoryCol);
                 snprintf(r.left, sizeof(r.left), "%s", e ? e->name.c_str() : "(gone)");
                 const float dx = p.lastKnownPos.x - t.position.x, dz = p.lastKnownPos.z - t.position.z;
                 if (p.visible) snprintf(r.right, sizeof(r.right), "SEEN  %.1fm", std::sqrt(dx * dx + dz * dz));
-                else           snprintf(r.right, sizeof(r.right), "MEMORY  %.1fs", p.age);
+                else           snprintf(r.right, sizeof(r.right), "%s  %.1fs", heard ? "HEARD" : hit ? "HIT BY" : "MEMORY", p.age);
             }
         }
     } // namespace
