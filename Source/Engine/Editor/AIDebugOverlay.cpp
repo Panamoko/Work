@@ -2,6 +2,7 @@
 #include "Engine/Scene/World.h"
 #include "Engine/Components/TransformComponent.h"
 #include "Engine/Components/AllyComponent.h"
+#include "Engine/Components/AIPerceptionComponent.h"
 #include "Engine/AI/Blackboard.h"
 #include "Engine/AI/BehaviorTree.h"
 #include <algorithm>
@@ -179,7 +180,85 @@ namespace uel {
                 }
             }
         }
+        // ---- Perception（AI-8a）----
+        const ImU32 kSightCol = IM_COL32(120, 200, 255, 160);     // 視野の扇
+        const ImU32 kSeenCol = IM_COL32(120, 230, 140, 255);      // 今見えている相手
+        const ImU32 kMemoryCol = IM_COL32(255, 210, 80, 255);     // 見えなくなったが覚えている相手
 
+        // 3D の線を1本（黒い縁＋色）
+        void Line3D(ImDrawList* dl, const OverlayView& v, FXMMATRIX vp, const XMFLOAT3& a, const XMFLOAT3& b, ImU32 col, float width)
+        {
+            ImVec2 sa, sb;
+            if (!ProjectSegment(v, vp, a, b, sa, sb)) return;
+            dl->AddLine(sa, sb, kEdgeCol, width + 2.5f);
+            dl->AddLine(sa, sb, col, width);
+        }
+
+        // 足元に視野の扇（見える距離・視野の角度）と、向きに関係なく気づく距離の輪。
+        // 知っている相手へ線：見えている＝緑（胸へ）、覚えているだけ＝黄（最後に知った位置へ。そこに × の印）
+        void DrawPerception(ImDrawList* dl, const OverlayView& v, FXMMATRIX vp, World& world, const AIPerceptionComponent& pc, const TransformComponent& t)
+        {
+            const float y = t.position.y + 0.05f;       // 地面すれすれ（地面に埋まらないよう少し上）
+            const float yaw = pc.LastYaw() * 0.01745329f;
+            const float half = pc.peripheralAngle * 0.5f * 0.01745329f;
+            auto onGround = [&](float angle, float r) { return XMFLOAT3{ t.position.x + std::sin(angle) * r, y, t.position.z + std::cos(angle) * r }; };
+            const XMFLOAT3 c{ t.position.x, y, t.position.z };
+
+            // 扇：両端の線と弧（弧は 24 本の線に分ける）
+            constexpr int kArcSegments = 24;
+            Line3D(dl, v, vp, c, onGround(yaw - half, pc.sightRadius), kSightCol, 1.5f);
+            Line3D(dl, v, vp, c, onGround(yaw + half, pc.sightRadius), kSightCol, 1.5f);
+            for (int i = 0; i < kArcSegments; ++i) {
+                const float a0 = yaw - half + 2.0f * half * i / kArcSegments;
+                const float a1 = yaw - half + 2.0f * half * (i + 1) / kArcSegments;
+                Line3D(dl, v, vp, onGround(a0, pc.sightRadius), onGround(a1, pc.sightRadius), kSightCol, 1.5f);
+            }
+            // 近くの輪
+            for (int i = 0; i < kArcSegments; ++i) {
+                const float a0 = 6.2831853f * i / kArcSegments, a1 = 6.2831853f * (i + 1) / kArcSegments;
+                Line3D(dl, v, vp, onGround(a0, pc.nearRadius), onGround(a1, pc.nearRadius), kSightCol, 1.0f);
+            }
+
+            // 知っている相手
+            const XMFLOAT3 eye = pc.LastEye();
+            for (const PerceivedActor& p : pc.Known()) {
+                const Entity* e = world.Get(p.id);
+                const TransformComponent* et = e ? e->GetComponent<TransformComponent>() : nullptr;
+                if (p.visible && et) {
+                    Line3D(dl, v, vp, eye, Chest(*et), kSeenCol, 2.0f);
+                    continue;
+                }
+                const XMFLOAT3 last{ p.lastKnownPos.x, p.lastKnownPos.y + 1.0f, p.lastKnownPos.z };
+                Line3D(dl, v, vp, eye, last, kMemoryCol, 1.0f);
+                ImVec2 s;
+                if (Project(v, vp, last, s)) {          // 最後に知った位置に ×
+                    const float r = 6.0f;
+                    dl->AddLine(ImVec2(s.x - r, s.y - r), ImVec2(s.x + r, s.y + r), kMemoryCol, 2.0f);
+                    dl->AddLine(ImVec2(s.x - r, s.y + r), ImVec2(s.x + r, s.y - r), kMemoryCol, 2.0f);
+                }
+            }
+        }
+
+        // 表の行：見出し（設定）と、知っている相手1人1行（見えている＝SEEN と距離、覚えているだけ＝MEMORY と見失ってからの秒数）
+        void AddPerceptionRows(World& world, const AIPerceptionComponent& pc, const TransformComponent& t)
+        {
+            Row& head = AddRow(0.0f, kHeadCol, kDimCol);
+            snprintf(head.left, sizeof(head.left), "Perception");
+            snprintf(head.right, sizeof(head.right), "sight %.0fm  %.0fdeg", pc.sightRadius, pc.peripheralAngle);
+            if (pc.Known().empty()) {
+                Row& r = AddRow(14.0f, kDimCol, kDimCol);
+                snprintf(r.left, sizeof(r.left), "(none)");
+                return;
+            }
+            for (const PerceivedActor& p : pc.Known()) {
+                const Entity* e = world.Get(p.id);
+                Row& r = AddRow(14.0f, kTextCol, p.visible ? kSeenCol : kMemoryCol);
+                snprintf(r.left, sizeof(r.left), "%s", e ? e->name.c_str() : "(gone)");
+                const float dx = p.lastKnownPos.x - t.position.x, dz = p.lastKnownPos.z - t.position.z;
+                if (p.visible) snprintf(r.right, sizeof(r.right), "SEEN  %.1fm", std::sqrt(dx * dx + dz * dz));
+                else           snprintf(r.right, sizeof(r.right), "MEMORY  %.1fs", p.age);
+            }
+        }
     } // namespace
 
     void DrawAIDebugOverlay(ImDrawList* dl, World& world, const OverlayView& v)
@@ -227,6 +306,9 @@ namespace uel {
                 }
             }
 
+            // 1b) Perception（AI-8a）：視野の扇と、知っている相手への線
+            const AIPerceptionComponent* perception = slot->GetComponent<AIPerceptionComponent>();
+            if (perception) DrawPerception(dl, v, vp, world, *perception, *t);
             // 2) 画面の右上に、AI ごとの表を上から順に積む（頭の上に出すと、並んで立つ2人の表が重なって読めない。
             //    UE の Gameplay Debugger と同じく決まった場所に出す）。
             //    行：名前 → Blackboard のキーと値 → BT のノード（AI-2）
@@ -240,6 +322,7 @@ namespace uel {
                 snprintf(r.left, sizeof(r.left), "%s", bb.KeyName(i).c_str());
                 FormatValue(world, *slot, *t, bb, i, r.right, sizeof(r.right), r.rightCol);
             }
+            if (perception) AddPerceptionRows(world, *perception, *t);     // AI-8a
             AddBehaviorRows(al->GetBehavior());
 
             // 列の幅：左（字下げ ＋ 文字）のいちばん長いもの ＋ すき間 ＋ 右のいちばん長いもの

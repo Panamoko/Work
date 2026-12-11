@@ -10,6 +10,7 @@
 #include "Engine/Components/SupportComponent.h"
 #include "Engine/Components/RoleComponent.h"
 #include "Engine/Components/LifeStateComponent.h"
+#include "Engine/Components/AIPerceptionComponent.h"
 #include "Engine/Assets/MeshCache.h"
 #include "Engine/Graphics/Mesh.h"
 #include "Engine/Physics/GroundQuery.h"
@@ -106,6 +107,16 @@ namespace uel {
         // 見えなかった敵の記憶（blockedId）を古くする。木より先に行う（AI-3）：FindTarget の Service がこのフレームに選ぶとき、
         // 時間切れの敵をもう候補に戻しておくため（UE で Perception の記憶が古くなるのも木の外）
         if (blockedTimer > 0.0f) blockedTimer -= ctx.dt;
+
+        // 周りを知る（AI-8a。UE の AIPerceptionComponent）。判断（木）より先に行い、このフレームの判断が、このフレームに知ったことを使えるようにする。
+        // 部品が無ければ、ここで付ける（UE で AIController が自分の PerceptionComponent を作るのと同じ。値を変えたいときは Prefab に付けて直す）。
+        // 目の位置は撃つ位置と同じ高さ（aimHeight）。戦闘不能の間は何も知らない（起き上がったら、すぐ調べ直す）。
+        // AI-8a では知るだけで、判断には使わない（使うのは AI-8c）
+        AIPerceptionComponent* perception = ctx.self.GetComponent<AIPerceptionComponent>();
+        if (!perception) perception = ctx.self.AddComponent<AIPerceptionComponent>();
+        if (incapacitated) perception->Forget();
+        else perception->Tick(ctx, { t->position.x, t->position.y + aimHeight * t->scale.y, t->position.z }, t->rotationEuler.y);
+
         if (blockedTimer <= 0.0f) blockedId = EntityId{};
         RefreshBlackboard(ctx);
 
