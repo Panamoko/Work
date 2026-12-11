@@ -30,6 +30,8 @@
 #include "Engine/Components/BossComponent.h"
 #include "Engine/Components/NavBoundsComponent.h"
 #include "Engine/Editor/BehaviorTreeEditor.h"
+#include "Engine/Editor/AIPerceptionInspector.h"
+#include "Engine/Components/AIPerceptionComponent.h"
 
 #include <imgui.h>
 #include <cctype>
@@ -657,6 +659,8 @@ namespace uel {
                 ImGui::DragFloat(u8"敵を選び直す間隔", &al->searchInterval, 0.05f, 0.05f, 5.0f, u8"%.2f 秒");
                 ImGui::DragFloat(u8"構える時間", &al->reactionTime, 0.05f, 0.0f, 5.0f, u8"%.2f 秒");
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip(u8"新しい敵を選んでから、最初に撃つまでの時間");
+                ImGui::Checkbox(u8"知った敵だけ撃つ", &al->usePerception);
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip(u8"見た・聞いた・攻撃された敵だけを撃つ。オフで射程の中のすべての敵から選ぶ");
 
                 // 判断の木（Behavior Tree。Data/AI/<名前>.bt.json。AI-7c）。ロールの木が（既定の木）なら、既定の木を使う
                 ImGui::Separator();
@@ -670,6 +674,17 @@ namespace uel {
             }
             ImGui::PopID();
         }
+
+        // AIPerceptionComponent（AI の目と耳。AI-8d）。欄の中身は Editor/AIPerceptionInspector
+        if (auto* pc = e->GetComponent<AIPerceptionComponent>()) {
+            ImGui::PushID("cmp_perception");
+            bool removeIt = false;
+            const bool open = ComponentHeader(u8"AIPerception（AI の目と耳）", &removeIt);
+            if (removeIt) e->RemoveComponent<AIPerceptionComponent>();
+            else if (open) DrawAIPerceptionFields(*pc);
+            ImGui::PopID();
+        }
+
 
         // HPComponent（表示＋削除）
         if (auto* hpc = e->GetComponent<HPComponent>()) {
@@ -862,6 +877,7 @@ namespace uel {
             if (!e->GetComponent<PlayerComponent>() && ImGui::MenuItem(u8"PlayerComponent（操作キャラ）")) e->AddComponent<PlayerComponent>();
             if (!e->GetComponent<OpponentComponent>() && ImGui::MenuItem(u8"OpponentComponent（敵）"))  e->AddComponent<OpponentComponent>();
             if (!e->GetComponent<AllyComponent>() && ImGui::MenuItem(u8"AllyComponent（AI 仲間）")) e->AddComponent<AllyComponent>();
+            if (!e->GetComponent<AIPerceptionComponent>() && ImGui::MenuItem(u8"AIPerceptionComponent（AI の目と耳）")) e->AddComponent<AIPerceptionComponent>();
             if (!e->GetComponent<HPComponent>() && ImGui::MenuItem(u8"HPComponent（体力）"))      e->AddComponent<HPComponent>();
             if (!e->GetComponent<HitboxComponent>() && ImGui::MenuItem(u8"HitboxComponent（当たり判定）")) e->AddComponent<HitboxComponent>();
             if (!e->GetComponent<NavObstacleComponent>() && ImGui::MenuItem(u8"NavObstacleComponent（経路探索の障害物）")) e->AddComponent<NavObstacleComponent>();

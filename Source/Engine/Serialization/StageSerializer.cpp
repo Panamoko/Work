@@ -23,6 +23,7 @@
 #include "Engine/Graphics/PostProcessSettings.h"
 #include "Engine/Components/AnimatorComponent.h"
 #include "Engine/Serialization/AnimGraphSerializer.h"
+#include "Engine/Components/AIPerceptionComponent.h"
 
 #include <fstream>
 #include <vector>
@@ -61,7 +62,7 @@ namespace uel {
         };
 
         // 読み込み中ファイルの schemaVersion（保存時は最新）。古い版に無い項目は読まない
-        constexpr int kSchemaLatest = 30;
+        constexpr int kSchemaLatest = 31;
         int g_loadSchema = kSchemaLatest;
 
         // 版 12〜15 のファイルは「Specular Power」で保存されている。版 16 からの roughness に換算する。
@@ -127,6 +128,13 @@ namespace uel {
             std::string uiButton2, uiNext2, uiButton3, uiNext3;
             // AI 仲間の Behavior Tree の木（v30。AI-7c）。版 29 以前のファイルは既定の "Ally"、ロールの木は空（＝既定の木）
             std::string alTree = "Ally", alTreeTank, alTreeDPS, alTreeSupport;
+            // AI の目と耳（v31。AI-8d）。初期値は AIPerceptionComponent と同じ。版 30 以前のファイルは「知った敵だけ狙う」がオン
+            bool  alUsePerception = true;
+            bool  hasPerception = false;
+            float pcSight = 30.0f, pcLoseSight = 35.0f, pcAngle = 140.0f, pcNear = 3.0f, pcMaxAge = 5.0f, pcInterval = 0.2f;
+            int   pcTraces = 4;
+            float pcHear = 30.0f; bool pcUseHearing = true, pcUseDamage = true;
+
             template<class A> void serialize(A& ar) {
                 ar(CEREAL_NVP(name), CEREAL_NVP(transform), CEREAL_NVP(hasMesh), CEREAL_NVP(mesh),
                     CEREAL_NVP(hasHP), CEREAL_NVP(hp), CEREAL_NVP(maxHp),
@@ -185,6 +193,11 @@ namespace uel {
                     ar(CEREAL_NVP(uiButton2), CEREAL_NVP(uiNext2), CEREAL_NVP(uiButton3), CEREAL_NVP(uiNext3));  // v29
                 if (g_loadSchema >= 30)
                     ar(CEREAL_NVP(alTree), CEREAL_NVP(alTreeTank), CEREAL_NVP(alTreeDPS), CEREAL_NVP(alTreeSupport));   // v30
+                if (g_loadSchema >= 31)
+                    ar(CEREAL_NVP(alUsePerception), CEREAL_NVP(hasPerception), CEREAL_NVP(pcSight), CEREAL_NVP(pcLoseSight),
+                        CEREAL_NVP(pcAngle), CEREAL_NVP(pcNear), CEREAL_NVP(pcMaxAge), CEREAL_NVP(pcInterval), CEREAL_NVP(pcTraces),
+                        CEREAL_NVP(pcHear), CEREAL_NVP(pcUseHearing), CEREAL_NVP(pcUseDamage));                  // v31
+
             }
         };
 
@@ -226,7 +239,17 @@ namespace uel {
                 ed.alTreeTank = al->roleTrees[static_cast<int>(Role::Tank)];
                 ed.alTreeDPS = al->roleTrees[static_cast<int>(Role::DPS)];
                 ed.alTreeSupport = al->roleTrees[static_cast<int>(Role::Support)];
+                ed.alUsePerception = al->usePerception;                                    // v31（AI-8d）
             }
+
+            if (auto* pc = e.GetComponent<AIPerceptionComponent>()) {                       // v31（AI-8d）
+                ed.hasPerception = true;
+                ed.pcSight = pc->sightRadius; ed.pcLoseSight = pc->loseSightRadius; ed.pcAngle = pc->peripheralAngle;
+                ed.pcNear = pc->nearRadius; ed.pcMaxAge = pc->maxAge; ed.pcInterval = pc->updateInterval; ed.pcTraces = pc->maxTracesPerUpdate;
+                ed.pcHear = pc->hearingRange; ed.pcUseHearing = pc->useHearing; ed.pcUseDamage = pc->useDamage;
+            }
+
+
             if (e.GetComponent<PlayerComponent>()) ed.hasPlayer = true;
             if (auto* sk = e.GetComponent<SkinnedMeshComponent>()) {
                 ed.hasSkinned = true;
@@ -331,7 +354,16 @@ namespace uel {
                 al->roleTrees[static_cast<int>(Role::Tank)] = ed.alTreeTank;
                 al->roleTrees[static_cast<int>(Role::DPS)] = ed.alTreeDPS;
                 al->roleTrees[static_cast<int>(Role::Support)] = ed.alTreeSupport;
+                al->usePerception = ed.alUsePerception;                                    // v31（AI-8d）
             }
+
+            if (ed.hasPerception) {                                                         // v31（AI-8d）
+                auto* pc = e.AddComponent<AIPerceptionComponent>();
+                pc->sightRadius = ed.pcSight; pc->loseSightRadius = ed.pcLoseSight; pc->peripheralAngle = ed.pcAngle;
+                pc->nearRadius = ed.pcNear; pc->maxAge = ed.pcMaxAge; pc->updateInterval = ed.pcInterval; pc->maxTracesPerUpdate = ed.pcTraces;
+                pc->hearingRange = ed.pcHear; pc->useHearing = ed.pcUseHearing; pc->useDamage = ed.pcUseDamage;
+            }
+
             if (ed.hasPlayer)   e.AddComponent<PlayerComponent>();
             if (ed.hasSkinned) {
                 auto* sk = e.AddComponent<SkinnedMeshComponent>();
