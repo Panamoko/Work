@@ -137,6 +137,7 @@
     <ClInclude Include="Source\Engine\AI\BTNodeRegistry.h" />
     <ClInclude Include="Source\Engine\AI\BTNodes.h" />
     <ClInclude Include="Source\Engine\AI\EngineNavGrid.h" />
+    <ClInclude Include="Source\Engine\AI\UtilityAI.h" />
     <ClInclude Include="Source\Engine\Animation\AnimAimOffset.h" />
     <ClInclude Include="Source\Engine\Animation\AnimationClip.h" />
     <ClInclude Include="Source\Engine\Animation\AnimationPose.h" />
@@ -261,6 +262,7 @@
     <ClCompile Include="Source\Engine\AI\BTNodeRegistry.cpp" />
     <ClCompile Include="Source\Engine\AI\BTNodes.cpp" />
     <ClCompile Include="Source\Engine\AI\EngineNavGrid.cpp" />
+    <ClCompile Include="Source\Engine\AI\UtilityAI.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimBlendSpaceNode.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimLayeredBlendNode.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimNode.cpp" />

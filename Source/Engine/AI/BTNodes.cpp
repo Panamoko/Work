@@ -2,6 +2,7 @@
 #include "Engine/Game/GameContext.h"
 #include "Engine/Scene/World.h"
 #include "Engine/AI/BTNodeRegistry.h"
+#include "Engine/AI/UtilityAI.h"
 
 namespace uel {
     namespace {
@@ -142,6 +143,7 @@ namespace uel {
         registry.RegisterNode<BTSimpleParallel>(u8"SimpleParallel：メインと後ろの枝を並べて動かす");
         registry.RegisterNode<BTTask_Wait>(u8"Wait：決まった時間待つ");
         registry.RegisterDecorator<BTDecorator_Blackboard>(u8"Blackboard：キーに値が入っているか");
+        RegisterUtilityBTNodes(registry);          // UtilitySelector・UtilityScore（AI-9a）
     }
 
 } // namespace uel

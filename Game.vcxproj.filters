@@ -446,6 +446,9 @@
     <ClInclude Include="Source\Engine\Editor\AIPerceptionInspector.h">
       <Filter>Source\Engine\Editor</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\AI\UtilityAI.h">
+      <Filter>Source\Engine\AI</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="External\imgui-docking\imgui.cpp">
@@ -711,6 +714,9 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\Editor\AIPerceptionInspector.cpp">
       <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\AI\UtilityAI.cpp">
+      <Filter>Source\Engine\AI</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

@@ -115,6 +115,7 @@ namespace uel {
                 ally->blockedTimer = kBlockedMemory;
             }
         }
+        ctx.blackboard.SetEntity(targetKey, target ? target->id : EntityId{});
     }
 
 

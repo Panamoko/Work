@@ -100,12 +100,14 @@
           }
         ]
       },
-      {
-        "type": "Selector",
+{
+        "type": "UtilitySelector",
         "name": "Hands",
         "x": 740.5,
         "y": 192.0,
-        "props": {},
+        "props": {
+          "switchMargin": 0.1
+        },
         "services": [
           {
             "type": "AllyWeaponUpkeep",
@@ -135,6 +137,23 @@
                   "key": "HealTarget",
                   "query": "IsSet"
                 }
+              },
+              {
+                "type": "UtilityScore",
+                "name": "BaseScore",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "input": "Constant",
+                  "value": 0.9,
+                  "rangeMin": 0.0,
+                  "rangeMax": 1.0,
+                  "curve": "Linear",
+                  "slope": 1.0,
+                  "exponent": 1.0,
+                  "shiftX": 0.0,
+                  "shiftY": 0.0
+                }
               }
             ]
           },
@@ -155,6 +174,23 @@
                 "props": {
                   "key": "ReviveTarget",
                   "query": "IsSet"
+                }
+              },
+              {
+                "type": "UtilityScore",
+                "name": "BaseScore",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "input": "Constant",
+                  "value": 0.6,
+                  "rangeMin": 0.0,
+                  "rangeMax": 1.0,
+                  "curve": "Linear",
+                  "slope": 1.0,
+                  "exponent": 1.0,
+                  "shiftX": 0.0,
+                  "shiftY": 0.0
                 }
               }
             ]
@@ -177,11 +213,29 @@
                   "key": "TargetActor",
                   "query": "IsSet"
                 }
+              },
+              {
+                "type": "UtilityScore",
+                "name": "BaseScore",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "input": "Constant",
+                  "value": 0.3,
+                  "rangeMin": 0.0,
+                  "rangeMax": 1.0,
+                  "curve": "Linear",
+                  "slope": 1.0,
+                  "exponent": 1.0,
+                  "shiftX": 0.0,
+                  "shiftY": 0.0
+                }
               }
             ]
           }
         ]
       }
+
     ]
   }
 }
