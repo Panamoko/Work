@@ -5,6 +5,7 @@
 #include "Engine/Components/AIPerceptionComponent.h"
 #include "Engine/AI/Blackboard.h"
 #include "Engine/AI/BehaviorTree.h"
+#include "Engine/AI/UtilityAI.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -165,11 +166,16 @@ namespace uel {
                 Row& r = AddRow(indent, active ? ResultColor(BTNodeResult::Running) : kTextCol, ResultColor(last));
                 snprintf(r.left, sizeof(r.left), "%s%s  (%s)", active ? "> " : "  ", node.Name().c_str(), node.TypeName());
                 snprintf(r.right, sizeof(r.right), "%s", BTNodeResultName(last));
+                UtilityChildView uv;            // UtilitySelector の子なら、結果の前に点数（AI-9b）
+                if (UtilityChildScore(*tree, &bt, n, uv)) snprintf(r.right, sizeof(r.right), "%.2f%s  %s", uv.score, uv.picked ? "*" : " ", BTNodeResultName(last));
                 for (int d = 0; d < node.DecoratorCount(); ++d) {
                     const BTDecorator& dec = node.DecoratorAt(d);
                     Row& dr = AddRow(indent + step, kDimCol, kDimCol);
                     snprintf(dr.left, sizeof(dr.left), "  [D] %s%s", dec.IsInversed() ? "NOT " : "", dec.Name().c_str());
                     if (dec.AbortMode() != BTAbortMode::None) snprintf(dr.right, sizeof(dr.right), "abort: %s", BTAbortModeName(dec.AbortMode()));
+                    float x = 0.0f;             // UtilityScore なら「0 から 1 にした入力 → 点数」（AI-9b）
+                    const auto* u = dynamic_cast<const BTDecorator_UtilityScore*>(&dec);
+                    if (u && UtilityFactorInput(*tree, bt, n, d, x)) snprintf(dr.right, sizeof(dr.right), "%.2f -> %.2f", x, u->Curve().Evaluate(x));
                 }
                 for (int s = 0; s < node.ServiceCount(); ++s) {
                     const BTService& svc = node.ServiceAt(s);

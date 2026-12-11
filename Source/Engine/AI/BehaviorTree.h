@@ -364,7 +364,8 @@ namespace uel {
         BTNodeResult LastResult(int nodeIndex) const { return (nodeIndex >= 0 && nodeIndex < static_cast<int>(nodes.size())) ? nodes[nodeIndex].last : BTNodeResult::None; }
         float ServiceTimeLeft(int serviceIndex) const { return (serviceIndex >= 0 && serviceIndex < static_cast<int>(serviceTimers.size())) ? serviceTimers[serviceIndex] : 0.0f; }
         std::uint32_t TickCount() const { return tickCount; }
-
+        // ノードの memory を読むだけ（AI-9b。UE の BT デバッガがノードの memory を読んで値を出すのと同じ）
+        const std::uint8_t* NodeMemoryForDebug(const BTNode& node) const { return memory.empty() ? nullptr : memory.data() + node.memOffset; }
     private:
         friend struct BTContext;
         BTStatus RunNode(const BTNode& node, BTContext& ctx);

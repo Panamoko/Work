@@ -331,6 +331,23 @@ namespace uel {
                     cv.AddText(ImVec2(b.pos.x - ts.x * 0.5f, b.pos.y - ts.y * 0.5f), kTextCol, buf, 0.8f);
                 }
 
+                // 点数（AI-9b）：UtilitySelector の子は、箱の上の右に点数と棒。
+                // Play 中に AI を見ているときは AI が出した点数（そのフレームに使った子は黄色）、ファイルの木では材料が全部 Constant のときだけ（灰色）
+                UtilityChildView uv;
+                if (UtilityChildScore(tree, inst, i, uv)) {
+                    const float barW = 56.0f, barH = 6.0f;
+                    const float right = b.pos.x + b.size.x, top = b.pos.y - 10.0f;
+                    ImU32 col = uv.live ? IM_COL32(120, 200, 255, 255) : IM_COL32(150, 150, 165, 255);
+                    if (uv.live && uv.picked) col = kActiveCol;
+                    if (uv.live && !uv.fresh) col = (col & 0x00FFFFFF) | 0x80000000u;   // 木が止まっている間は薄く
+                    dl->AddRectFilled(cv.ToScreen(ImVec2(right - barW, top)), cv.ToScreen(ImVec2(right, top + barH)), IM_COL32(20, 20, 24, 255), 2.0f * z);
+                    dl->AddRectFilled(cv.ToScreen(ImVec2(right - barW, top)), cv.ToScreen(ImVec2(right - barW + barW * uv.score, top + barH)), col, 2.0f * z);
+                    std::snprintf(buf, sizeof(buf), "%.2f", uv.score);
+                    const ImVec2 ts = NodeCanvas::TextSize(buf, 0.8f);
+                    cv.AddText(ImVec2(right - barW - 4.0f - ts.x, top + barH * 0.5f - ts.y * 0.5f), col, buf, 0.8f);
+                }
+
+
                 // 最後の結果（Play 中に AI を見ているとき）。箱の右下の下
                 if (inst) {
                     const BTNodeResult res = inst->LastResult(i);

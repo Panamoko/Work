@@ -8,6 +8,7 @@
 #include "Engine/Editor/BTEditorDocument.h"
 #include "Engine/AI/BehaviorTree.h"
 #include "Engine/AI/BTNodeRegistry.h"
+#include "Engine/AI/UtilityAI.h"
 #include "Engine/Scene/EntityId.h"
 #include <functional>
 #include <string>

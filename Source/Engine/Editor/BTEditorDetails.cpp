@@ -193,6 +193,114 @@ namespace uel {
                 }
             }
 
+            // ---- Utility の点数とカーブ（AI-9b）----
+            const ImVec4 kLiveScoreCol(0.47f, 0.78f, 1.0f, 1.0f);      // AI が出した点数（水色）
+            const ImVec4 kPickedScoreCol(1.0f, 0.82f, 0.31f, 1.0f);    // そのフレームに使った子（黄色。動いているノードと同じ）
+
+            // UtilitySelector の子の点数を1行で
+            void ScoreLine(const UtilityChildView& v)
+            {
+                if (!v.live) { ImGui::TextDisabled(u8"点数：%.2f（Constant だけで計算）", v.score); return; }
+                ImGui::TextColored(v.picked ? kPickedScoreCol : kLiveScoreCol, u8"点数：%.2f%s%s", v.score,
+                    v.picked ? u8"（使った）" : "", v.fresh ? "" : u8"（木が止まる前の値）");
+            }
+
+            // UtilitySelector を選んでいるとき：子の点数を棒で並べる（実行の順＝左の子から）
+            void DrawUtilityChildren(const BehaviorTree& tree, const BTInstance* inst, const BTNode& n)
+            {
+                const auto* us = dynamic_cast<const BTComposite_UtilitySelector*>(&n);
+                if (!us) return;
+                ImGui::Separator();
+                ImGui::TextUnformatted(inst ? u8"子の点数（今）" : u8"子の点数");
+                char buf[32];
+                for (int c = 0; c < n.ChildCount(); ++c) {
+                    const BTNode& child = n.ChildAt(c);
+                    ImGui::TextDisabled("%s", NodeTitle(child));
+                    ImGui::SameLine(kLabelX);
+                    UtilityChildView v;
+                    if (!UtilityChildScore(tree, inst, child.Index(), v)) { ImGui::TextDisabled(u8"Play 中に出ます"); continue; }
+                    const ImVec4 col = !v.live ? ImVec4(0.55f, 0.55f, 0.6f, 1.0f) : (v.picked ? kPickedScoreCol : kLiveScoreCol);
+                    std::snprintf(buf, sizeof(buf), "%.2f", v.score);
+                    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, col);
+                    ImGui::ProgressBar(v.score, ImVec2(-ImGui::CalcTextSize("0.000").x, 0.0f), "");     // 数字は棒の右に（棒の上だと色によって読めない）
+                    ImGui::PopStyleColor();
+                    ImGui::SameLine();
+                    ImGui::TextColored(col, "%s", buf);
+                }
+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+                ImGui::TextWrapped(u8"動いている子より %.2f 高い子が出たときだけ乗り換える（switchMargin）", us->SwitchMargin());
+                ImGui::PopStyleColor();
+            }
+
+            // UtilityScore のカーブの絵：横＝0 から 1 に直した入力（下に元の範囲）、縦＝点数（0 から 1）。
+            // x01 が 0 以上なら、その入力の点（Play 中に AI が最後に使った入力）
+            void DrawCurveGraph(const BTDecorator_UtilityScore& u, float x01)
+            {
+                const float w = ImGui::GetContentRegionAvail().x;
+                const float h = 110.0f;
+                const float padL = 18.0f;                       // 左の「0」「1」の分
+                const float padB = ImGui::GetFontSize() + 2.0f; // 下の範囲の文字の分
+                const ImVec2 o = ImGui::GetCursorScreenPos();
+                ImGui::Dummy(ImVec2(w, h + padB));              // 場所を取る（描くのは下の ImDrawList）
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                const ImVec2 a(o.x + padL, o.y), e(o.x + w - 4.0f, o.y + h);   // グラフの枠
+                auto toScreen = [&](float x, float y) { return ImVec2(a.x + (e.x - a.x) * x, e.y - (e.y - a.y) * y); };
+
+                dl->AddRectFilled(a, e, IM_COL32(24, 26, 30, 255));
+                for (int k = 1; k < 4; ++k) {                   // 0.25 ごとの目盛り
+                    const float t = k * 0.25f;
+                    dl->AddLine(toScreen(t, 0.0f), toScreen(t, 1.0f), IM_COL32(58, 60, 68, 255));
+                    dl->AddLine(toScreen(0.0f, t), toScreen(1.0f, t), IM_COL32(58, 60, 68, 255));
+                }
+                dl->AddRect(a, e, IM_COL32(90, 92, 100, 255));
+
+                // カーブ（64 本の線に分ける。Step の段差も見えるように細かめ。配列は関数の中に置くのでメモリは取らない）
+                constexpr int kSegments = 64;
+                ImVec2 pts[kSegments + 1];
+                const UtilityCurve& c = u.Curve();
+                for (int k = 0; k <= kSegments; ++k) {
+                    const float x = static_cast<float>(k) / kSegments;
+                    pts[k] = toScreen(x, c.Evaluate(x));
+                }
+                dl->AddPolyline(pts, kSegments + 1, ImGui::GetColorU32(kLiveScoreCol), false, 2.0f);
+
+                // 文字：縦の 0 と 1、下に元の範囲（rangeMin が左、rangeMax が右）
+                const ImU32 dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+                dl->AddText(ImVec2(o.x + 2.0f, a.y), dim, "1");
+                dl->AddText(ImVec2(o.x + 2.0f, e.y - ImGui::GetFontSize()), dim, "0");
+                char buf[32];
+                std::snprintf(buf, sizeof(buf), "%.3g", u.RangeMin());
+                dl->AddText(ImVec2(a.x, e.y + 1.0f), dim, buf);
+                std::snprintf(buf, sizeof(buf), "%.3g", u.RangeMax());
+                dl->AddText(ImVec2(e.x - ImGui::CalcTextSize(buf).x, e.y + 1.0f), dim, buf);
+
+                // 今の入力の点（Play 中）
+                if (x01 >= 0.0f) {
+                    const ImVec2 p = toScreen(x01, c.Evaluate(x01));
+                    dl->AddLine(toScreen(x01, 0.0f), p, IM_COL32(255, 210, 80, 140));
+                    dl->AddCircleFilled(p, 5.0f, kActiveCol);
+                    dl->AddCircle(p, 5.0f, IM_COL32(0, 0, 0, 255));
+                }
+            }
+
+            // Decorator の欄の下：UtilityScore ならカーブの絵と、今の入力 → 点数
+            void DrawUtilityFactor(const BehaviorTree& tree, const BTInstance* inst, int nodeIndex, int decoratorIndex, const BTDecorator& dec)
+            {
+                const auto* u = dynamic_cast<const BTDecorator_UtilityScore*>(&dec);
+                if (!u) return;
+                float x = -1.0f;
+                const bool live = inst && UtilityFactorInput(tree, *inst, nodeIndex, decoratorIndex, x);
+                DrawCurveGraph(*u, live ? x : -1.0f);
+                if (live) ImGui::TextColored(kPickedScoreCol, u8"今：入力 %.2f → 点数 %.2f", x, u->Curve().Evaluate(x));
+                else {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+                    ImGui::TextWrapped(u8"横＝入力（%.3g から %.3g を 0 から 1 にした値）、縦＝点数。Play 中に AI を見ると今の入力に点が出ます", u->RangeMin(), u->RangeMax());
+                    ImGui::PopStyleColor();
+                }
+            }
+
+
+
             // 上へ・下へ・消す の小さいボタン（Decorator・Service の行）。押したものを返す：-1 上へ、+1 下へ、2 消す、0 なし
             int RowButtons(int i, int count)
             {
@@ -310,12 +418,15 @@ namespace uel {
                     BTNodeResultName(res));
             }
 
+            UtilityChildView uv;            // UtilitySelector の子なら点数（AI-9b）
+            if (UtilityChildScore(*tree, inst, nodeIndex, uv)) ScoreLine(uv);
+
             ImGui::Separator();
             ImGui::TextUnformatted(u8"設定");
             ImGui::PushID("node_props");
             PropsSection(n, bb, editable);
             ImGui::PopID();
-
+            DrawUtilityChildren(*tree, inst, n);     // UtilitySelector なら子の点数（AI-9b）
             // ---- Decorator（上から順に調べる。全部通れば入る）----
             for (int d = 0; d < n.DecoratorCount(); ++d) {
                 BTDecorator& dec = n.EditDecoratorAt(d);
@@ -350,6 +461,7 @@ namespace uel {
                     ImGui::TextDisabled("inverse"); ImGui::SameLine(kLabelX); ImGui::TextUnformatted(dec.IsInversed() ? "true" : "false");
                 }
                 PropsSection(dec, bb, editable);
+                DrawUtilityFactor(*tree, inst, nodeIndex, d, dec);     // UtilityScore ならカーブの絵（AI-9b）
                 ImGui::PopID();
             }
 

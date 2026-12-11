@@ -61,6 +61,16 @@ namespace uel {
         float Score(const BTContext& ctx) const;
         // 入力そのもの（0〜1 に直す前。表示用。取れなければ false）
         bool RawInput(const BTContext& ctx, float& out) const;
+        // 0〜1 に直した入力（カーブに入れる x）。取れなければ −1（AI-9b。Score はこれをカーブに入れる）
+        float Input01(const BTContext& ctx) const;
+
+        // ---- 表示用（AI-9b。BT エディタのカーブの絵など）----
+        const UtilityCurve& Curve() const { return curve; }
+        UtilityInput InputType() const { return input; }
+        float RangeMin() const { return rangeMin; }
+        float RangeMax() const { return rangeMax; }
+        // 入力が Constant のときだけ、ゲーム無しで点数を出す（ファイルの木を見ているとき）
+        bool ConstantScore(float& out) const;
 
     protected:
         bool CalculateRawCondition(const BTContext& ctx) const override { (void)ctx; return true; }
@@ -86,26 +96,59 @@ namespace uel {
     class BTComposite_UtilitySelector : public BTComposite {
     public:
         static constexpr int kMaxChildren = 16;      // 点数を置く配列の大きさ（毎フレームのメモリ確保をしない）
+        static constexpr int kMaxFactors = 4;        // 表示用に入力を残す、1つの子の UtilityScore の数（5つ目から後ろは残さない。AI-9b）
 
         explicit BTComposite_UtilitySelector(std::string name = {}, float switchMargin = 0.1f)
             : BTComposite(std::move(name)), switchMargin(switchMargin) {
         }
         const char* TypeName() const override { return "UtilitySelector"; }
         void VisitProperties(BTPropertyVisitor& v) override { v.Float("switchMargin", switchMargin); }
+        float SwitchMargin() const { return switchMargin; }
 
-        // 子の点数（UtilityScore を全部掛け合わせ、補正したもの）。表示にも使う
-        static float ScoreChild(const BTContext& ctx, const BTNode& child);
+        // 子の点数（UtilityScore を全部掛け合わせ、補正したもの）。
+        // inputs を渡すと、UtilityScore ごとの 0〜1 にした入力を kMaxFactors 個まで入れる（取れなかった・調べなかった材料は −1。AI-9b）
+        static float ScoreChild(const BTContext& ctx, const BTNode& child, float* inputs = nullptr);
+        // 材料が全部 Constant の子だけ、ゲーム無しで点数を出す（ファイルの木を見ているときの表示用。AI-9b）
+        static bool ConstantScore(const BTNode& child, float& out);
+
+        // ---- 表示用：最後に点数を出したときの値（AI-9b）----
+        // AI ごとの memory に残す（UE の BT デバッガが Node Memory を読むのと同じ）。選び方には使わない
+        struct Scores {
+            std::uint32_t tick;                         // 出したときの BTInstance::TickCount（0 = まだ出していない）
+            int   picked;                               // そのときに使った子（Success か Running を返した子。−1 = 無し）
+            float score[kMaxChildren];                  // 子の点数
+            float input[kMaxChildren][kMaxFactors];     // 子の UtilityScore ごとの、0〜1 にした入力（−1 = 取れなかった・調べていない）
+        };
+        // この AI の最後の点数。まだ出していなければ nullptr
+        const Scores* LastScores(const BTInstance& inst) const;
 
     protected:
-        struct Memory { int child; };       // 動いている子の番号（-1 = 無し）
+        struct Memory {
+            int    child;       // 動いている子の番号（-1 = 無し）
+            Scores scores;      // 表示用（AI-9b）
+        };
         std::uint32_t MemorySize() const override { return sizeof(Memory); }
-        void InitMemory(std::uint8_t* mem) const override { Mem<Memory>(mem).child = -1; }
+        void InitMemory(std::uint8_t* mem) const override;
         BTStatus OnTick(BTContext& ctx, std::uint8_t* mem) const override;
         bool Validate(std::string& error) const override;
 
     private:
         float switchMargin;
     };
+
+    // ---- 表示用の入口（AI-9b。BT エディタと F3 の表が使う）----
+    struct UtilityChildView {
+        float score = 0.0f;     // 点数（0〜1）
+        bool  live = false;     // true = AI が出した点数 / false = 材料が全部 Constant なので、ゲーム無しで計算した点数
+        bool  fresh = false;    // live のとき、このフレームに出した点数か（木が止まっている間は古いまま）
+        bool  picked = false;   // live のとき、そのときに使った子か
+    };
+    // nodeIndex のノードが UtilitySelector の子なら、その点数を out に入れて true。
+    //   inst があれば（その木を動かしている AI）、AI が最後に出した点数。無ければ、材料が全部 Constant のときだけ
+    bool UtilityChildScore(const BehaviorTree& tree, const BTInstance* inst, int nodeIndex, UtilityChildView& out);
+    // nodeIndex のノードの decoratorIndex 番目（UtilityScore）が、AI が最後に使った 0〜1 の入力。取れなければ false
+    bool UtilityFactorInput(const BehaviorTree& tree, const BTInstance& inst, int nodeIndex, int decoratorIndex, float& out);
+
 
     // Utility のノードを、種類の名前から作れる表に登録する（RegisterBuiltinBTNodes が呼ぶ）
     class BTNodeRegistry;

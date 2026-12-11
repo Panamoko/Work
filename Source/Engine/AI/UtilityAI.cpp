@@ -103,13 +103,27 @@ namespace uel {
         out = std::sqrt(dx * dx + dy * dy + dz * dz);
         return true;
     }
+    float BTDecorator_UtilityScore::Input01(const BTContext& ctx) const
+    {
+        float raw = 0.0f;
+        if (!RawInput(ctx, raw)) return -1.0f;
+        return UtilityNormalize(raw, rangeMin, rangeMax);
+    }
 
     float BTDecorator_UtilityScore::Score(const BTContext& ctx) const
     {
-        float raw = 0.0f;
-        if (!RawInput(ctx, raw)) return 0.0f;           // 取れない材料は 0 点（掛け算なので、その行動はしない）
-        return curve.Evaluate(UtilityNormalize(raw, rangeMin, rangeMax));
+        const float x = Input01(ctx);
+        if (x < 0.0f) return 0.0f;                      // 取れない材料は 0 点（掛け算なので、その行動はしない）
+        return curve.Evaluate(x);
     }
+
+    bool BTDecorator_UtilityScore::ConstantScore(float& out) const
+    {
+        if (input != UtilityInput::Constant) return false;     // ほかの入力はゲームの値が要る
+        out = curve.Evaluate(UtilityNormalize(value, rangeMin, rangeMax));
+        return true;
+    }
+
 
     namespace {
         // ファイルに書く名前（列挙の順）
@@ -138,23 +152,69 @@ namespace uel {
     }
 
     // ---- UtilitySelector ----
-    float BTComposite_UtilitySelector::ScoreChild(const BTContext& ctx, const BTNode& child)
+    namespace {
+        // 子に付いている UtilityScore の数（補正に使う）。UtilityScore かどうかは dynamic_cast で見分ける（子は数個・材料も数個なので軽い）
+        int CountFactors(const BTNode& child)
+        {
+            int n = 0;
+            for (int i = 0; i < child.DecoratorCount(); ++i)
+                if (dynamic_cast<const BTDecorator_UtilityScore*>(&child.DecoratorAt(i))) ++n;
+            return n;
+        }
+    }
+
+    float BTComposite_UtilitySelector::ScoreChild(const BTContext& ctx, const BTNode& child, float* inputs)
     {
-        // 材料の数を先に数える（補正に使う）。UtilityScore かどうかは dynamic_cast で見分ける（子は数個・材料も数個なので軽い）
-        int n = 0;
-        for (int i = 0; i < child.DecoratorCount(); ++i)
-            if (dynamic_cast<const BTDecorator_UtilityScore*>(&child.DecoratorAt(i))) ++n;
+        if (inputs) for (int f = 0; f < kMaxFactors; ++f) inputs[f] = -1.0f;
+        const int n = CountFactors(child);
         if (n == 0) return 0.0f;
 
         float total = 1.0f;
+        int f = 0;          // 何番目の UtilityScore か
         for (int i = 0; i < child.DecoratorCount(); ++i) {
             const auto* u = dynamic_cast<const BTDecorator_UtilityScore*>(&child.DecoratorAt(i));
             if (!u) continue;
-            total *= UtilityCompensate(u->Score(ctx), n);
+            const float x = u->Input01(ctx);
+            if (inputs && f < kMaxFactors) inputs[f] = x;       // 表示用に残す（AI-9b）
+            ++f;
+            const float s = (x < 0.0f) ? 0.0f : u->Curve().Evaluate(x);     // UtilityScore::Score と同じ計算
+            total *= UtilityCompensate(s, n);
             if (total <= 0.0f) return 0.0f;             // 1つでも 0 なら 0（残りは調べない）
         }
         return total;
     }
+
+    bool BTComposite_UtilitySelector::ConstantScore(const BTNode& child, float& out)
+    {
+        const int n = CountFactors(child);
+        float total = (n == 0) ? 0.0f : 1.0f;          // 材料の無い子はいつも 0 点
+        for (int i = 0; i < child.DecoratorCount(); ++i) {
+            const auto* u = dynamic_cast<const BTDecorator_UtilityScore*>(&child.DecoratorAt(i));
+            if (!u) continue;
+            float s = 0.0f;
+            if (!u->ConstantScore(s)) return false;     // ゲームの値を使う材料がある
+            total *= UtilityCompensate(s, n);
+        }
+        out = total;
+        return true;
+    }
+
+    void BTComposite_UtilitySelector::InitMemory(std::uint8_t* mem) const
+    {
+        Memory& m = Mem<Memory>(mem);
+        m.child = -1;
+        m.scores.tick = 0;          // 点数の配列は、出すときに全部書くのでここでは消さない
+        m.scores.picked = -1;
+    }
+
+    const BTComposite_UtilitySelector::Scores* BTComposite_UtilitySelector::LastScores(const BTInstance& inst) const
+    {
+        const std::uint8_t* p = inst.NodeMemoryForDebug(*this);
+        if (!p) return nullptr;
+        const Memory* m = std::launder(reinterpret_cast<const Memory*>(p));
+        return (m->scores.tick != 0) ? &m->scores : nullptr;
+    }
+
 
     bool BTComposite_UtilitySelector::Validate(std::string& error) const
     {
@@ -166,9 +226,12 @@ namespace uel {
     BTStatus BTComposite_UtilitySelector::OnTick(BTContext& ctx, std::uint8_t* mem) const
     {
         Memory& m = Mem<Memory>(mem);
+        Scores& s = m.scores;
         const int n = ChildCount();
-        float score[kMaxChildren];
-        for (int i = 0; i < n; ++i) score[i] = ScoreChild(ctx, ChildAt(i));
+        float* score = s.score;     // 点数は memory に置く（そのまま表示にも残る。AI-9b）
+        for (int i = 0; i < n; ++i) score[i] = ScoreChild(ctx, ChildAt(i), s.input[i]);
+        s.tick = ctx.instance.TickCount();
+        s.picked = -1;
 
         int skip = -1;      // このフレームはもう試さない子（動いていて Failure で終わった子）
         if (m.child >= 0) {
@@ -181,6 +244,7 @@ namespace uel {
             }
             if (!switchChild) {
                 const BTStatus r = ctx.Run(ChildAt(cur));
+                if (r != BTStatus::Failure) s.picked = cur;
                 if (r == BTStatus::Running) { m.child = cur; return r; }
                 if (r == BTStatus::Success) return r;
                 skip = cur;                 // Failure：ほかの子を点数の順に試す（Selector で次の子へ進むのと同じ）
@@ -203,11 +267,69 @@ namespace uel {
         for (int k = 0; k < count; ++k) {
             const int i = order[k];
             const BTStatus r = ctx.Run(ChildAt(i));
+            if (r != BTStatus::Failure) s.picked = i;
             if (r == BTStatus::Running) { m.child = i; return r; }
             if (r == BTStatus::Success) return r;
         }
         return BTStatus::Failure;
     }
+
+    // ---- 表示用の入口（AI-9b）----
+    namespace {
+        // nodeIndex のノードの親が UtilitySelector なら、その親と「親の中で何番目の子か」。違えば nullptr。
+        // 親の番号はノードが持っていないので、木を一回り探す（ノードは十数個で、表示のときだけなので軽い）
+        const BTComposite_UtilitySelector* FindUtilityParent(const BehaviorTree& tree, int nodeIndex, int& childPos)
+        {
+            for (int i = 0; i < tree.NodeCount(); ++i) {
+                const BTNode& n = tree.NodeAt(i);
+                for (int c = 0; c < n.ChildCount(); ++c) {
+                    if (n.ChildAt(c).Index() != nodeIndex) continue;
+                    childPos = c;
+                    return (c < BTComposite_UtilitySelector::kMaxChildren) ? dynamic_cast<const BTComposite_UtilitySelector*>(&n) : nullptr;
+                }
+            }
+            return nullptr;
+        }
+    }
+
+    bool UtilityChildScore(const BehaviorTree& tree, const BTInstance* inst, int nodeIndex, UtilityChildView& out)
+    {
+        int c = 0;
+        const BTComposite_UtilitySelector* parent = FindUtilityParent(tree, nodeIndex, c);
+        if (!parent) return false;
+        out = UtilityChildView{};
+        if (inst && inst->Tree() == &tree) {            // memory の場所はその木のもの。別の木（ファイルの木）には使わない
+            if (const BTComposite_UtilitySelector::Scores* s = parent->LastScores(*inst)) {
+                out.score = s->score[c];
+                out.live = true;
+                out.fresh = (s->tick == inst->TickCount());
+                out.picked = (s->picked == c);
+                return true;
+            }
+        }
+        return BTComposite_UtilitySelector::ConstantScore(parent->ChildAt(c), out.score);
+    }
+
+    bool UtilityFactorInput(const BehaviorTree& tree, const BTInstance& inst, int nodeIndex, int decoratorIndex, float& out)
+    {
+        if (inst.Tree() != &tree) return false;
+        int c = 0;
+        const BTComposite_UtilitySelector* parent = FindUtilityParent(tree, nodeIndex, c);
+        if (!parent) return false;
+        const BTNode& child = parent->ChildAt(c);
+        if (decoratorIndex < 0 || decoratorIndex >= child.DecoratorCount()) return false;
+        if (!dynamic_cast<const BTDecorator_UtilityScore*>(&child.DecoratorAt(decoratorIndex))) return false;
+        int f = 0;          // decoratorIndex は UtilityScore の中で何番目か
+        for (int i = 0; i < decoratorIndex; ++i)
+            if (dynamic_cast<const BTDecorator_UtilityScore*>(&child.DecoratorAt(i))) ++f;
+        if (f >= BTComposite_UtilitySelector::kMaxFactors) return false;
+        const BTComposite_UtilitySelector::Scores* s = parent->LastScores(inst);
+        if (!s || s->input[c][f] < 0.0f) return false;
+        out = s->input[c][f];
+        return true;
+    }
+
+
 
     void RegisterUtilityBTNodes(BTNodeRegistry& registry)
     {
