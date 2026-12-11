@@ -8,6 +8,7 @@
 #include "Engine/Components/HitboxComponent.h"
 #include "Engine/Components/SupportComponent.h"
 #include "Engine/Components/LifeStateComponent.h"
+#include "Engine/Components/AIPerceptionComponent.h"
 #include <cmath>
 
 using namespace DirectX;
@@ -42,6 +43,24 @@ namespace uel {
             outDist = bestDist;
             return best;
         }
+
+        Entity* FindNearestKnownEnemy(GameContext& ctx, const Entity& self, const AIPerceptionComponent& perception,
+            const XMFLOAT3& from, float range, EntityId avoid, float& outDist)
+        {
+            Entity* best = nullptr;
+            float bestDist = range;
+            for (const PerceivedActor& p : perception.Known()) {
+                Entity* e = ctx.world.Get(p.id);
+                if (!e || e == &self || p.id == avoid || !IsTargetable(self, *e)) continue;
+                auto* et = e->GetComponent<TransformComponent>();
+                if (!et) continue;
+                const float d = DistXZ(et->position, from);
+                if (d <= bestDist) { bestDist = d; best = e; }
+            }
+            outDist = bestDist;
+            return best;
+        }
+
 
         XMFLOAT3 AimPoint(const Entity& e, const TransformComponent& et)
         {

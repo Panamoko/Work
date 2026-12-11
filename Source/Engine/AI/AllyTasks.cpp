@@ -4,7 +4,7 @@
 #include "Engine/Components/TransformComponent.h"
 #include "Engine/Game/GameContext.h"
 #include "Engine/Scene/World.h"
-
+#include "Engine/Components/AIPerceptionComponent.h"
 using namespace DirectX;
 
 namespace uel {
@@ -42,14 +42,19 @@ namespace uel {
             return BTStatus::Running;
         }
 
-        // Ž~‚Ü‚Á‚Ä‚¢‚éŠÔ‚ÉŒü‚­‘ŠŽèF‰ñ•œ‚µ‚Ä‚¢‚é–¡•ûiŽ©•ª‚Íœ‚­j ¨ ‘_‚Á‚Ä‚¢‚é“G ¨ ƒvƒŒƒCƒ„[
+        // Ž~‚Ü‚Á‚Ä‚¢‚éŠÔ‚ÉŒü‚­‘ŠŽèF‰ñ•œ‚µ‚Ä‚¢‚é–¡•ûiŽ©•ª‚Íœ‚­j ¨ ‘_‚Á‚Ä‚¢‚é“G ¨ ’m‚Á‚Ä‚¢‚é‚ªŒ©‚¦‚Ä‚¢‚È‚¢“G‚ÌÅŒã‚ÌˆÊ’uiAI-8cj¨ ƒvƒŒƒCƒ„[
         const Entity* healE = ctx.game.world.Get(ctx.blackboard.GetEntity(healKey));
         TransformComponent* ht = (healE && healE != &ctx.game.self) ? healE->GetComponent<TransformComponent>() : nullptr;
         TransformComponent* tt = TransformOf(ctx, targetKey);
-        const XMFLOAT3& face = ht ? ht->position : (tt ? tt->position : lt->position);
+        // ‰¹EUŒ‚‚Å’m‚Á‚½“Gi‚ÆŒ©Ž¸‚Á‚½“Gj‚Ì•û‚ðŒü‚­‚ÆA–ÚiŽ‹–ì‚Ìîj‚ÅŒ©‚Â‚¯’¼‚¹‚ÄA‘_‚¤“G‚ÌŒó•â‚É‚È‚é
+        const PerceivedActor* unseen = nullptr;
+        if (ally->usePerception)
+            if (const AIPerceptionComponent* pc = ctx.game.self.GetComponent<AIPerceptionComponent>()) unseen = pc->NewestUnseen();
+        const XMFLOAT3& face = ht ? ht->position : tt ? tt->position : unseen ? unseen->lastKnownPos : lt->position;
 
         ally->MoveAlongPath(ctx.game, lt->position, ally->followDistance, ally->resumeDistance, face);
         return BTStatus::Running;
     }
+
 
 } // namespace uel

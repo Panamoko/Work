@@ -27,6 +27,16 @@ namespace uel {
         return nullptr;
     }
 
+    const PerceivedActor* AIPerceptionComponent::NewestUnseen() const
+    {
+        const PerceivedActor* best = nullptr;
+        for (const PerceivedActor& p : known)
+            if (!p.visible && (!best || p.age < best->age)) best = &p;     // age Ç™è¨Ç≥Ç¢ÅÅêVÇµÇ≠ímÇ¡ÇΩ
+        return best;
+    }
+
+
+
     PerceivedActor* AIPerceptionComponent::FindMutable(EntityId id)
     {
         for (PerceivedActor& p : known) if (p.id == id) return &p;

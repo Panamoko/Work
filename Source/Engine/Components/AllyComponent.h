@@ -67,7 +67,9 @@ namespace uel {
         float aimHeight = 1.6f;         // 撃つ位置の高さ（足元から。プレイヤーの目の高さと同じ）
         float searchInterval = 0.3f;    // 狙う敵・回復の相手・起こす相手を選び直す間隔（秒）。AI-3 から BT の Service の間隔
         float reactionTime = 0.3f;      // 新しい敵を選んでから、最初に撃つまでの時間（秒。見つけた瞬間に撃たない）
-
+        bool  usePerception = true;     // 狙う敵を「知っている敵」（AIPerceptionComponent。見た・聞いた・攻撃された）から選ぶ（AI-8c）。
+        // false で AI-8b までの選び方（射程の中のすべての敵）。保存は AI-8d
+        // 
         // ---- Behavior Tree の木（AI-7c。保存する）----
         // 名前（"Ally" → Data/AI/Ally.bt.json）か Data/AI/... のパス。
         // ロールの木（Role の順：Tank, DPS, Support）が空でなければ、そのロールを受け持つときはそちらを使う（UE でキャラごとに BT を変えるのと同じ）。

@@ -67,6 +67,9 @@ namespace uel {
         const std::vector<PerceivedActor>& Known() const { return known; }
         const PerceivedActor* Find(EntityId id) const;
         bool IsVisible(EntityId id) const { const PerceivedActor* p = Find(id); return p && p->visible; }
+        // 知っているが今は見えていない相手のうち、いちばん新しく知った相手（いなければ nullptr。AI-8c）。
+        // 止まっている AI がそちらを向いて、音・攻撃で知った敵を目で確かめるのに使う
+        const PerceivedActor* NewestUnseen() const;
 
         // 表示用：最後に調べたときの目の位置と向き
         const DirectX::XMFLOAT3& LastEye() const { return lastEye; }

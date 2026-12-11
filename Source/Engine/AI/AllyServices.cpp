@@ -6,6 +6,7 @@
 #include "Engine/Components/HPComponent.h"
 #include "Engine/Components/SupportComponent.h"
 #include "Engine/Components/LifeStateComponent.h"
+#include "Engine/Components/AIPerceptionComponent.h"
 #include "Engine/Game/GameContext.h"
 #include "Engine/Game/WeaponTrace.h"
 #include "Engine/Scene/World.h"
@@ -84,9 +85,13 @@ namespace uel {
         Entity& self = ctx.game.self;
         const XMFLOAT3 muzzle = Muzzle(*ally, *t);
 
-        // 今の敵（倒れた・消えた敵は「いない」）。射程の外へ出ていたら外す
+        // 知っている敵だけを狙う（AI-8c）。usePerception が false、または部品が無ければ、AI-8b までと同じに射程の中のすべての敵から選ぶ
+        const AIPerceptionComponent* perception = ally->usePerception ? self.GetComponent<AIPerceptionComponent>() : nullptr;
+
+        // 今の敵（倒れた・消えた敵は「いない」）。射程の外へ出ていたら外す。忘れた敵（見えないまま maxAge 秒）も外す（AI-8c）
         Entity* target = ctx.game.world.Get(ctx.blackboard.GetEntity(targetKey));
         if (target && !IsTargetable(self, *target)) target = nullptr;
+        if (target && perception && !perception->Find(target->id)) target = nullptr;
         float curDist = 1e9f;
         if (target) {
             if (auto* ct = target->GetComponent<TransformComponent>()) curDist = DistXZ(ct->position, t->position);
@@ -96,7 +101,9 @@ namespace uel {
         // いちばん近い敵。今の敵より kRetargetMargin 以上近いときだけ乗り換える。乗り換える前に、見えるかを1回だけ調べる。
         // 見えなければ乗り換えず、その敵を kBlockedMemory 秒は候補から外す（壁の向こうの近い敵と、見えている遠い敵の間で迷わない）
         float foundDist = 0.0f;
-        Entity* found = FindNearestEnemy(ctx.game, self, t->position, ally->attackRange, ally->blockedId, foundDist);
+        Entity* found = perception
+            ? FindNearestKnownEnemy(ctx.game, self, *perception, t->position, ally->attackRange, ally->blockedId, foundDist)
+            : FindNearestEnemy(ctx.game, self, t->position, ally->attackRange, ally->blockedId, foundDist);
         if (found && found != target && (!target || foundDist < curDist - kRetargetMargin)) {
             XMFLOAT3 dir; float len;
             if (CanSee(ctx.game, *found, muzzle, dir, len)) {
@@ -108,8 +115,8 @@ namespace uel {
                 ally->blockedTimer = kBlockedMemory;
             }
         }
-        ctx.blackboard.SetEntity(targetKey, target ? target->id : EntityId{});
     }
+
 
     // ---- 回復する相手 ----
     void BTService_AllyFindHealTarget::TickService(BTContext& ctx, std::uint8_t* mem) const

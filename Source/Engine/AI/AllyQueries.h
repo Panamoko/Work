@@ -7,6 +7,7 @@ namespace uel {
     class Entity;
     class TransformComponent;
     class SupportComponent;
+    class AIPerceptionComponent;
 
     // AI 仲間が周りを調べる関数（AI-3）。AI-2 までは AllyComponent.cpp の中にあった物を、中身を変えずに移した。
     // BT の Service（AI/AllyServices。相手を選ぶ）と Task（AI/AllyTasks・AI/AllyHandTasks）と、木より先の確かめ（AllyComponent::RefreshBlackboard）の
@@ -35,6 +36,10 @@ namespace uel {
         // 射程 range の中で、いちばん近い狙える敵。avoid（少し前に見えなかった敵）は選ばない。
         // 距離だけで選び、見えるかどうか（レイ）はここでは調べない（候補ごとにレイを飛ばすと重いので、選んだ1体だけを調べる）
         Entity* FindNearestEnemy(GameContext& ctx, const Entity& self, const DirectX::XMFLOAT3& from, float range, EntityId avoid, float& outDist);
+        // FindNearestEnemy と同じ選び方を、World 全体ではなく「知っている敵」（AIPerceptionComponent の一覧）の中で行う（AI-8c）。
+// 距離は今の位置で測る（知っていれば、どこにいるかは分かっている扱い。見えるかは選んだ後に CanSee で調べる）
+        Entity* FindNearestKnownEnemy(GameContext& ctx, const Entity& self, const AIPerceptionComponent& perception,
+            const DirectX::XMFLOAT3& from, float range, EntityId avoid, float& outDist);
 
         // 狙う点：ヒットボックスがあれば胴体の真ん中、無ければ足元から 1m 上
         DirectX::XMFLOAT3 AimPoint(const Entity& e, const TransformComponent& et);
