@@ -11,6 +11,12 @@
 #include "Engine/Components/SupportComponent.h"
 #include "Engine/Components/LifeStateComponent.h"
 #include "Engine/Serialization/StageSerializer.h"
+#include "Engine/Components/SkinnedMeshComponent.h"
+#include "Engine/Components/AnimatorComponent.h"
+#include "Engine/Components/ShaderComponent.h"
+#include "Engine/Components/WeaponModelComponent.h"
+#include "Engine/Components/HitboxComponent.h"
+
 #include <cmath>
 #include <string>
 #define NOMINMAX
@@ -36,6 +42,59 @@ namespace uel {
             if (!e.GetComponent<LifeStateComponent>()) e.AddComponent<LifeStateComponent>();
         }
 
+        // ロールごとの見た目の Prefab（見た目-2）。SkinnedMesh・Animator・Shader・WeaponModel・Hitbox だけを持つ「着せ替え用」の Prefab で、
+        // そのまま Scene に出すことはない。値はこの表の1か所だけ（武器の表 Game/Weapon.cpp の kRoleWeapons と同じ考え方）
+        const char* LookPrefabPath(Role role)
+        {
+            switch (role) {
+            case Role::Tank:    return "Data/Prefabs/Look_Tank.prefab.json";
+            case Role::DPS:     return "Data/Prefabs/Look_DPS.prefab.json";
+            case Role::Support: return "Data/Prefabs/Look_Support.prefab.json";
+            }
+            return "";
+        }
+
+        // from の Component T を複製して、to の同じ種類の Component と入れ替える（無ければ足す）。
+        // from に付いていなければ何もしない（to は今のまま）
+        template<class T>
+        void CopyComponent(const Entity& from, Entity& to)
+        {
+            const T* src = from.GetComponent<T>();
+            if (!src) return;
+            for (auto& c : to.components)
+                if (dynamic_cast<T*>(c.get())) { c = src->Clone(); return; }     // 同じ場所に入れるので、Update の順番は変わらない
+            to.components.push_back(src->Clone());
+        }
+
+        // そのロールの見た目を、Prefab から e に写す。動き・判断・HP の Component には触らない
+        void ApplyRoleLook(Entity& e, Role role)
+        {
+            World temp;         // Prefab をいったん出すための、この関数の中だけの World（終わると消える）
+            EntityId id;
+            const char* path = LookPrefabPath(role);
+            if (!StageSerializer::InstantiatePrefab(temp, path, id)) {
+                const std::string msg = std::string("[PartySetup] look prefab not found: ") + path + "\n";
+                OutputDebugStringA(msg.c_str());
+                return;         // 読めなければ、今までの見た目のまま遊べるようにする
+            }
+            const Entity* look = temp.Get(id);
+            if (!look) return;
+
+            // 一人称かどうかは、Play の始めに Engine がプレイヤーにだけ入れた印。Prefab には無いので、覚えておいて戻す
+            const auto* before = e.GetComponent<SkinnedMeshComponent>();
+            const bool firstPerson = before && before->firstPerson;
+
+            CopyComponent<SkinnedMeshComponent>(*look, e);
+            CopyComponent<AnimatorComponent>(*look, e);
+            CopyComponent<ShaderComponent>(*look, e);
+            CopyComponent<WeaponModelComponent>(*look, e);
+            CopyComponent<HitboxComponent>(*look, e);
+
+            if (auto* sk = e.GetComponent<SkinnedMeshComponent>()) sk->firstPerson = firstPerson;
+        }
+
+
+
     } // namespace
 
     void PartySetupComponent::Update(GameContext& ctx)
@@ -54,6 +113,7 @@ namespace uel {
         const Role playerRole = ctx.flow ? ctx.flow->playerRole : kDefaultRole;
         SetRole(*player, playerRole);
         EnsureLifeState(*player);
+        ApplyRoleLook(*player, playerRole);         // 選んだロールの姿にする（見た目-2）
         if (ctx.flow) ctx.flow->stats.Reset();      // チームの成績を 0 から数え直す（5-5b。RETRY で Stage に戻ったときも）
 
         // 2) 残りの2つのロールの AI 仲間を、プレイヤーの左後ろ・右後ろに出す（ロールと、ダウン・蘇生の状態も付ける）
@@ -80,6 +140,7 @@ namespace uel {
             SetRole(*ally, role);
             allyAI->AssignRole(role);       // AI がロールの木を選べるように（AI-7c。木を受け取る最初の Update より前）
             EnsureLifeState(*ally);
+            ApplyRoleLook(*ally, role);             // そのロールの姿にする（見た目-2）
             if (auto* at = ally->GetComponent<TransformComponent>()) {
                 at->position = { pt->position.x - fx * spawnBack + rx * spawnSide * side,
                                  pt->position.y,

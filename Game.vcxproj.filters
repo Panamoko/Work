@@ -727,6 +727,9 @@
     <ClCompile Include="Source\Engine\Editor\WeaponModelInspector.cpp">
       <Filter>Source\Engine\Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Engine\Components\WeaponModelComponent.cpp">
+      <Filter>Source\Engine\Components</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Shader\SkyColor.hlsli">

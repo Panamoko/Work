@@ -63,7 +63,7 @@ namespace uel {
         };
 
         // 読み込み中ファイルの schemaVersion（保存時は最新）。古い版に無い項目は読まない
-        constexpr int kSchemaLatest = 32;
+        constexpr int kSchemaLatest = 33;
         int g_loadSchema = kSchemaLatest;
 
         // 版 12〜15 のファイルは「Specular Power」で保存されている。版 16 からの roughness に換算する。
@@ -138,6 +138,7 @@ namespace uel {
             // 手に持つ武器のモデル（v32。見た目-1）。初期値は WeaponModelComponent と同じ
             bool  hasWeaponModel = false; std::string wmMesh, wmBone = "WeaponContainer"; bool wmVisible = true; float wmScale = 1.0f;
             Vec3DTO wmPos{ 0.0f, 0.0f, 0.0f }, wmRot{ 0.0f, 90.0f, 90.0f }, wmFpPos{ 0.24f, -0.28f, 0.65f }, wmFpRot{ 0.0f, 0.0f, 0.0f };
+            std::string wmHealMesh; float wmRecoilBack = 0.06f, wmRecoilUp = 4.0f, wmSway = 0.012f;     // v33
             template<class A> void serialize(A& ar) {
                 ar(CEREAL_NVP(name), CEREAL_NVP(transform), CEREAL_NVP(hasMesh), CEREAL_NVP(mesh),
                     CEREAL_NVP(hasHP), CEREAL_NVP(hp), CEREAL_NVP(maxHp),
@@ -202,7 +203,9 @@ namespace uel {
                         CEREAL_NVP(pcHear), CEREAL_NVP(pcUseHearing), CEREAL_NVP(pcUseDamage));    
                 if (g_loadSchema >= 32)
                     ar(CEREAL_NVP(hasWeaponModel), CEREAL_NVP(wmMesh), CEREAL_NVP(wmBone), CEREAL_NVP(wmVisible), CEREAL_NVP(wmScale),
-                        CEREAL_NVP(wmPos), CEREAL_NVP(wmRot), CEREAL_NVP(wmFpPos), CEREAL_NVP(wmFpRot));          // v32// v31
+                        CEREAL_NVP(wmPos), CEREAL_NVP(wmRot), CEREAL_NVP(wmFpPos), CEREAL_NVP(wmFpRot));   
+                if (g_loadSchema >= 33)
+                    ar(CEREAL_NVP(wmHealMesh), CEREAL_NVP(wmRecoilBack), CEREAL_NVP(wmRecoilUp), CEREAL_NVP(wmSway));// v32// v31
 
             }
         };
@@ -273,6 +276,7 @@ namespace uel {
                 ed.wmRot = { wm->offsetRot.x, wm->offsetRot.y, wm->offsetRot.z };
                 ed.wmFpPos = { wm->fpPos.x, wm->fpPos.y, wm->fpPos.z };
                 ed.wmFpRot = { wm->fpRot.x, wm->fpRot.y, wm->fpRot.z };
+                ed.wmHealMesh = wm->healMeshPath; ed.wmRecoilBack = wm->fpRecoilBack; ed.wmRecoilUp = wm->fpRecoilUp; ed.wmSway = wm->fpSway;
             }
 
 
@@ -398,6 +402,7 @@ namespace uel {
                 wm->offsetRot = { ed.wmRot.x, ed.wmRot.y, ed.wmRot.z };
                 wm->fpPos = { ed.wmFpPos.x, ed.wmFpPos.y, ed.wmFpPos.z };
                 wm->fpRot = { ed.wmFpRot.x, ed.wmFpRot.y, ed.wmFpRot.z };
+                wm->healMeshPath = ed.wmHealMesh; wm->fpRecoilBack = ed.wmRecoilBack; wm->fpRecoilUp = ed.wmRecoilUp; wm->fpSway = ed.wmSway;
             }
 
             if (ed.hasNavObs) { auto* ob = e.AddComponent<NavObstacleComponent>(); ob->halfX = ed.navHalfX; ob->halfZ = ed.navHalfZ; }

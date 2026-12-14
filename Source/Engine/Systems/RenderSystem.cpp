@@ -13,6 +13,10 @@
 #include "Engine/Components/ShaderComponent.h"
 #include "Engine/Components/WeaponModelComponent.h"
 
+#include <algorithm>
+#include <cfloat>
+#include <unordered_map>
+
 namespace uel {
 
     void RenderSystem::Render(World& world, MeshShader& shader, const Mesh& fallbackMesh,
@@ -108,6 +112,27 @@ namespace uel {
     }
 
     namespace {
+
+        // 武器のモデルの銃口（先端の真ん中）。前（+z）のいちばん先から 2cm の中にある頂点の平均で求める。
+        // 武器ごとに手で入力しなくて済む。モデルごとに1回だけ計算して覚える（毎フレームは頂点を見ない）
+        DirectX::XMFLOAT3 MuzzleOf(const Mesh& mesh)
+        {
+            static std::unordered_map<const Mesh*, DirectX::XMFLOAT3> cache;    // Mesh は MeshCache がアプリの終わりまで持つ
+            auto it = cache.find(&mesh);
+            if (it != cache.end()) return it->second;
+
+            float tip = -FLT_MAX;
+            for (const auto& p : mesh.Positions()) tip = (std::max)(tip, p.z);
+            float x = 0.0f, y = 0.0f; int n = 0;
+            for (const auto& p : mesh.Positions())
+                if (p.z > tip - 0.02f) { x += p.x; y += p.y; ++n; }
+            const DirectX::XMFLOAT3 m = (n > 0) ? DirectX::XMFLOAT3{ x / n, y / n, tip } : DirectX::XMFLOAT3{ 0.0f, 0.0f, 0.0f };
+            cache[&mesh] = m;
+            return m;
+        }
+
+
+
         // 武器を付ける骨のワールド行列（武器のオフセット × 骨 × キャラ）。骨が見つからなければ false
         bool WeaponWorldOnBone(const WeaponModelComponent& wm, const SkinnedMeshComponent& sk, const TransformComponent& t,
             SkinnedModelCache& models, ID3D11Device* device, DirectX::XMFLOAT4X4& out)
@@ -136,11 +161,13 @@ namespace uel {
         for (const auto& slot : world.Slots()) {
             if (!slot) continue;
             auto* wm = slot->GetComponent<WeaponModelComponent>();
-            if (!wm || !wm->visible || wm->meshPath.empty()) continue;      // ほとんどの Entity はここで終わる
+            if (!wm) continue;                                              // ほとんどの Entity はここで終わる
+            wm->hasMuzzle = false;                                          // 描けたときだけ true にする
+            if (!wm->visible || wm->CurrentMesh().empty()) continue;
             auto* sk = slot->GetComponent<SkinnedMeshComponent>();
             auto* t = slot->GetComponent<TransformComponent>();
             if (!sk || !t) continue;
-            auto mesh = meshes.GetOrLoad(device, wm->meshPath);
+            auto mesh = meshes.GetOrLoad(device, wm->CurrentMesh());
             if (!mesh || !mesh->IsValid()) continue;
 
             XMFLOAT4X4 w;
@@ -148,11 +175,20 @@ namespace uel {
                 XMStoreFloat4x4(&w, wm->OffsetMatrix(true) * XMMatrixInverse(nullptr, XMLoadFloat4x4(&view)));
             else if (!WeaponWorldOnBone(*wm, *sk, *t, models, device, w)) continue;
 
+            // 銃口の位置を残す（HUD が弾の線・回復の線の始まりに使う。見た目-3）。
+            // 一人称はカメラから見た位置のまま渡す：HUD が描かれるのは次のフレームなので、ワールドで渡すと視点を回したときにずれる
+            const XMFLOAT3 tip = MuzzleOf(*mesh);
+            const XMMATRIX toMuzzleSpace = sk->firstPerson ? wm->OffsetMatrix(true) : XMLoadFloat4x4(&w);
+            XMStoreFloat3(&wm->muzzlePos, XMVector3TransformCoord(XMLoadFloat3(&tip), toMuzzleSpace));
+            wm->muzzleInCamera = sk->firstPerson;
+            wm->hasMuzzle = true;
+
             const ShaderComponent* sc = slot->GetComponent<ShaderComponent>();     // キャラと同じ描き方（Toon など）にする
             const ShadingParams shading = sc ? sc->params : ShadingParams{};
             shader.Draw(context, *mesh, w, viewProj, sk->color, shading);
         }
     }
+
 
     void RenderSystem::RenderShadowWeapons(World& world, EngineShadowMap& shadow, MeshCache& meshes, SkinnedModelCache& models,
         ID3D11Device* device, ID3D11DeviceContext* context)
@@ -160,11 +196,11 @@ namespace uel {
         for (const auto& slot : world.Slots()) {
             if (!slot) continue;
             auto* wm = slot->GetComponent<WeaponModelComponent>();
-            if (!wm || !wm->visible || wm->meshPath.empty()) continue;
+            if (!wm || !wm->visible || wm->CurrentMesh().empty()) continue;
             auto* sk = slot->GetComponent<SkinnedMeshComponent>();
             auto* t = slot->GetComponent<TransformComponent>();
             if (!sk || !t || sk->firstPerson) continue;                     // カメラに付けた武器は影を落とさない
-            auto mesh = meshes.GetOrLoad(device, wm->meshPath);
+            auto mesh = meshes.GetOrLoad(device, wm->CurrentMesh());
             DirectX::XMFLOAT4X4 w;
             if (mesh && mesh->IsValid() && WeaponWorldOnBone(*wm, *sk, *t, models, device, w)) shadow.DrawMesh(context, *mesh, w);
         }

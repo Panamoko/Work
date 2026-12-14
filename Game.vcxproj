@@ -283,6 +283,7 @@
     <ClCompile Include="Source\Engine\Components\PartySetupComponent.cpp" />
     <ClCompile Include="Source\Engine\Components\PlayerComponent.cpp" />
     <ClCompile Include="Source\Engine\Components\SpawnerComponent.cpp" />
+    <ClCompile Include="Source\Engine\Components\WeaponModelComponent.cpp" />
     <ClCompile Include="Source\Engine\Core\Engine.cpp" />
     <ClCompile Include="Source\Engine\Core\Main.cpp" />
     <ClCompile Include="Source\Engine\Editor\AIDebugOverlay.cpp" />

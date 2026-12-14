@@ -1,5 +1,5 @@
 {
-    "schemaVersion": 32,
+    "schemaVersion": 33,
     "prefab": {
         "name": "Look_Support",
         "transform": {
@@ -199,6 +199,10 @@
             "x": 0.0,
             "y": 0.0,
             "z": 0.0
-        }
+        },
+        "wmHealMesh": "Data/Model/SUP/SupWeapon.glb",
+        "wmRecoilBack": 0.06,
+        "wmRecoilUp": 4.0,
+        "wmSway": 0.012
     }
 }

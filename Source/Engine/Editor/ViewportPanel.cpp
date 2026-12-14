@@ -28,9 +28,10 @@
 #include "Engine/Editor/AIDebugOverlay.h"
 #include "Engine/Components/NavBoundsComponent.h"
 #include "Engine/Game/NavBake.h"
+#include "Engine/Components/WeaponModelComponent.h"
+
 #include <algorithm>
 #include <memory>
-
 #include <cfloat>
 #include <cmath>
 #include <d3d11.h>
@@ -508,6 +509,18 @@ namespace uel {
                 // （AllyComponent の GetHealFrom / GetHealTo。位置は AllyComponent が毎フレーム更新している）。
                 // つながっていると分かるように、明るさを少し脈打たせる（ImGui の時刻から計算。1フレームに sin 1回だけ）。
                 // 自分を回復しているときは線にならないので、自分の胸の高さに緑の輪を出す
+
+                // 線の始まり：持っている武器の銃口（見た目-3）。武器を描いていなければ、今までの位置（fallback）を使う
+                auto gunTip = [&](const Entity& e, const XMFLOAT3& fallback) -> XMFLOAT3 {
+                    auto* wm = e.GetComponent<WeaponModelComponent>();
+                    if (!wm || !wm->hasMuzzle) return fallback;
+                    if (!wm->muzzleInCamera) return wm->muzzlePos;
+                    XMFLOAT3 world;         // 一人称：カメラから見た位置 → ワールド（今のカメラで直すので、視点を回してもずれない）
+                    XMStoreFloat3(&world, XMVector3TransformCoord(XMLoadFloat3(&wm->muzzlePos), XMMatrixInverse(nullptr, XMLoadFloat4x4(&view))));
+                    return world;
+                    };
+
+
                 const float healPulse = 0.75f + 0.25f * sinf((float)ImGui::GetTime() * 10.0f);
                 const ImU32 healCol = IM_COL32(90, 255, 140, (int)(255.0f * healPulse));
                 bool playerHealed = false;      // プレイヤーが回復されている（HP バーの横に「+ HEAL」を出す）
@@ -526,7 +539,7 @@ namespace uel {
                         else {
                             if (p && al->GetHealTarget() == p->id) playerHealed = true;
                             ImVec2 sa, sb;
-                            if (projectSegment(al->GetHealFrom(), al->GetHealTo(), sa, sb)) {
+                            if (projectSegment(gunTip(*slot, al->GetHealFrom()), al->GetHealTo(), sa, sb)) {
                                 dl->AddLine(sa, sb, IM_COL32(0, 0, 0, 140), 6.0f);  // 黒い縁（弾の線より太い）
                                 dl->AddLine(sa, sb, healCol, 3.0f);
                             }
@@ -534,7 +547,7 @@ namespace uel {
                     }
                     if (al->GetShotTime() > 0.0f) {
                         ImVec2 sa, sb;
-                        if (projectSegment(al->GetShotFrom(), al->GetShotTo(), sa, sb)) {
+                        if (projectSegment(gunTip(*slot, al->GetShotFrom()), al->GetShotTo(), sa, sb)) {
                             // 黒い縁の上に明るい線を重ねる（空の上でも白い床の上でも見え、敵の経路の黄色い線とも見分けられる）。
                             // 名札より先に描くので、名札が上に出る
                             dl->AddLine(sa, sb, IM_COL32(0, 0, 0, 140), 4.0f);
@@ -551,7 +564,8 @@ namespace uel {
                 if (pc && pc->IsHealing()) {
                     ImVec2 sb;
                     if (project(pc->GetHealTo(), sb)) {
-                        const ImVec2 sa(imgPos.x + viewWidth * 0.68f, imgPos.y + viewHeight);
+                        ImVec2 sa(imgPos.x + viewWidth * 0.68f, imgPos.y + viewHeight);
+                        if (auto* wm = p->GetComponent<WeaponModelComponent>()) if (wm->hasMuzzle) project(gunTip(*p, {}), sa);
                         dl->AddLine(sa, sb, IM_COL32(0, 0, 0, 140), 8.0f);
                         dl->AddLine(sa, sb, healCol, 4.0f);
                     }
