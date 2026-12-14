@@ -68,6 +68,7 @@ namespace uel {
                 ctx.game.flow->stats.ForRole(support->GetRole()).healing += hhp->hp - before;
         }
         // 回復の線の両端（HUD で描く。2-3b）
+        ally->healingThisFrame = true;
         ally->healFrom = EyePoint(*ally, *t);
         auto* ht = (healTarget != &self) ? healTarget->GetComponent<TransformComponent>() : nullptr;
         if (ht) ally->healTo = AimPoint(*healTarget, *ht);

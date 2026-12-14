@@ -57,11 +57,18 @@ namespace uel {
         }
         static constexpr const char* kType = "AllyFindHealTarget";
         const char* TypeName() const override { return kType; }
-        void VisitProperties(BTPropertyVisitor& v) override { v.Key("healKey", healKey, BTKeyType(BlackboardKeyType::Entity)); v.Key("reviveKey", reviveKey, BTKeyType(BlackboardKeyType::Entity)); }
+        void VisitProperties(BTPropertyVisitor& v) override
+        {
+            v.Key("healKey", healKey, BTKeyType(BlackboardKeyType::Entity));
+            v.Key("reviveKey", reviveKey, BTKeyType(BlackboardKeyType::Entity));
+            v.Bool("whileReviving", whileReviving);
+        }
         void TickService(BTContext& ctx, std::uint8_t* mem) const override;
     private:
-        BlackboardKey healKey;
+        BlackboardKey healKey;          // 回復したい相手（候補）。本当に回復するかは Hands の点数が決める（AI-9c）
         BlackboardKey reviveKey;
+        bool          whileReviving = false;    // true：起こす相手がいる間も、回復したい相手を選ぶ（どちらをするかは点数で決める。AI-9c）
     };
+
 
 } // namespace uel

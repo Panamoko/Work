@@ -54,7 +54,8 @@
         "interval": 0.3,
         "props": {
           "healKey": "HealTarget",
-          "reviveKey": "ReviveTarget"
+          "reviveKey": "ReviveTarget",
+          "whileReviving": true
         }
       }
     ],
@@ -100,7 +101,7 @@
           }
         ]
       },
-{
+      {
         "type": "UtilitySelector",
         "name": "Hands",
         "x": 740.5,
@@ -114,7 +115,9 @@
             "name": "WeaponUpkeep",
             "interval": 0.0,
             "props": {
-              "targetKey": "TargetActor"
+              "targetKey": "TargetActor",
+              "tacticalReload": true,
+              "writeKeys": false
             }
           }
         ],
@@ -144,13 +147,13 @@
                 "abort": "None",
                 "inverse": false,
                 "props": {
-                  "input": "Constant",
-                  "value": 0.9,
+                  "input": "HealthOfKey",
+                  "key": "HealTarget",
                   "rangeMin": 0.0,
-                  "rangeMax": 1.0,
+                  "rangeMax": 0.65,
                   "curve": "Linear",
-                  "slope": 1.0,
-                  "exponent": 1.0,
+                  "slope": -0.4,
+                  "exponent": 0.9,
                   "shiftX": 0.0,
                   "shiftY": 0.0
                 }
@@ -183,7 +186,7 @@
                 "inverse": false,
                 "props": {
                   "input": "Constant",
-                  "value": 0.6,
+                  "value": 0.8,
                   "rangeMin": 0.0,
                   "rangeMax": 1.0,
                   "curve": "Linear",
@@ -220,13 +223,13 @@
                 "abort": "None",
                 "inverse": false,
                 "props": {
-                  "input": "Constant",
-                  "value": 0.3,
-                  "rangeMin": 0.0,
-                  "rangeMax": 1.0,
+                  "input": "DistanceToKey",
+                  "key": "TargetActor",
+                  "rangeMin": 2.0,
+                  "rangeMax": 6.0,
                   "curve": "Linear",
-                  "slope": 1.0,
-                  "exponent": 1.0,
+                  "slope": -0.4,
+                  "exponent": 0.6,
                   "shiftX": 0.0,
                   "shiftY": 0.0
                 }
@@ -235,7 +238,6 @@
           }
         ]
       }
-
     ]
   }
 }

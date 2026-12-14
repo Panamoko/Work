@@ -50,6 +50,7 @@ namespace uel {
         const PerceivedActor* unseen = nullptr;
         if (ally->usePerception)
             if (const AIPerceptionComponent* pc = ctx.game.self.GetComponent<AIPerceptionComponent>()) unseen = pc->NewestUnseen();
+        if (tt && !ally->IsHealing()) ht = nullptr;      // 回復したいが、敵を撃っている（1つ前のフレームに回復していない）：敵を向く（AI-9c）
         const XMFLOAT3& face = ht ? ht->position : tt ? tt->position : unseen ? unseen->lastKnownPos : lt->position;
 
         ally->MoveAlongPath(ctx.game, lt->position, ally->followDistance, ally->resumeDistance, face);

@@ -129,30 +129,23 @@ namespace uel {
         Entity& self = ctx.game.self;
         const SupportComponent* support = self.GetComponent<SupportComponent>();
         if (!support) return;
-        // 起こしに行く間は回復しない（蘇生が先）。今回復していれば、やめて攻撃に持ち替える
-        // （起こす相手がこのフレームに決まったとき。それより後のフレームは、木より先の確かめ＝RefreshBlackboard がやめさせる）
-        const EntityId revive = ctx.blackboard.GetEntity(reviveKey);
-        if (revive.IsValid() && ctx.game.world.Get(revive)) {
-            if (ctx.blackboard.GetEntity(healKey).IsValid()) {
+        // 起こす相手がいる間は、回復したい相手を選ばない（whileReviving が false のとき。蘇生が先）。
+        // true なら選び続け、起こすか回復するかは Hands の点数が決める（AI-9c。駆け寄る間は回復し、着いたら起こす）
+        if (!whileReviving) {
+            const EntityId revive = ctx.blackboard.GetEntity(reviveKey);
+            if (revive.IsValid() && ctx.game.world.Get(revive)) {
                 ctx.blackboard.SetEntity(healKey, EntityId{});
-                ally->attackTimer = (std::max)(ally->attackTimer, ally->reactionTime);
+                return;
             }
-            return;
         }
         const XMFLOAT3 muzzle = Muzzle(*ally, *t);
 
         // 今の相手：続けられない（満タン・届かない・戦闘不能）なら外す。線が壁でさえぎられたら外す
         Entity* healTarget = ctx.game.world.Get(ctx.blackboard.GetEntity(healKey));
-        if (healTarget && !KeepHealTarget(self, *t, *support, *healTarget)) {
-            healTarget = nullptr;
-            ally->attackTimer = (std::max)(ally->attackTimer, ally->reactionTime);     // 攻撃に持ち替える時間
-        }
+        if (healTarget && !KeepHealTarget(self, *t, *support, *healTarget)) healTarget = nullptr;
         if (healTarget && healTarget != &self) {
             auto* ht = healTarget->GetComponent<TransformComponent>();
-            if (!ht || IsLineBlocked(ctx.game, muzzle, AimPoint(*healTarget, *ht))) {
-                healTarget = nullptr;
-                ally->attackTimer = (std::max)(ally->attackTimer, ally->reactionTime);
-            }
+            if (!ht || IsLineBlocked(ctx.game, muzzle, AimPoint(*healTarget, *ht))) healTarget = nullptr;
         }
 
         // いちばん HP の割合が低い味方（始める値以下、届く距離）。今の相手より kHealSwitchMargin 以上低いときだけ乗り換える
@@ -179,5 +172,6 @@ namespace uel {
         }
         ctx.blackboard.SetEntity(healKey, healTarget ? healTarget->id : EntityId{});
     }
+
 
 } // namespace uel

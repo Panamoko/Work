@@ -180,6 +180,7 @@ namespace uel {
         float    movedSpeed = 0.0f;                 // このフレームに動いた速さ（アニメの Speed。動く Task が書く）
         bool     firedThisFrame = false;            // このフレームに撃った（アニメの Attack。撃つ Task が書く）
         bool     revivingThisFrame = false;         // このフレームに起こした（アニメの Revive・HUD。起こす Task が書く）
+        bool     healingThisFrame = false;          // このフレームに回復した（アニメの Heal・HUD の回復の線。回復の Task が書く。AI-9c）
 
         EntityId leader;                            // 追いかける相手（プレイヤー）。毎フレーム World を探さないように覚えておく
         std::vector<DirectX::XMFLOAT3> path;        // 今の経路（マスの中心の並び）

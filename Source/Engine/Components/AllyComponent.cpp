@@ -104,6 +104,7 @@ namespace uel {
         movedSpeed = 0.0f;
         firedThisFrame = false;
         revivingThisFrame = false;
+        healingThisFrame = false;
         // 見えなかった敵の記憶（blockedId）を古くする。木より先に行う（AI-3）：FindTarget の Service がこのフレームに選ぶとき、
         // 時間切れの敵をもう候補に戻しておくため（UE で Perception の記憶が古くなるのも木の外）
         if (blockedTimer > 0.0f) blockedTimer -= ctx.dt;
@@ -213,11 +214,11 @@ namespace uel {
         if (hid.IsValid()) {
             const SupportComponent* support = self.GetComponent<SupportComponent>();
             Entity* healTarget = ctx.world.Get(hid);
-            const bool keep = support && t && !incapacitated && !reviveLife && healTarget && KeepHealTarget(self, *t, *support, *healTarget);
+            const bool keep = support && t && !incapacitated && healTarget && KeepHealTarget(self, *t, *support, *healTarget);
             if (!keep) {
                 blackboard.SetEntity(bbHealTarget, EntityId{});
                 RequestSearch(AllySearch::Heal);
-                attackTimer = (std::max)(attackTimer, reactionTime);    // 攻撃に持ち替える時間
+
             }
         }
     }
@@ -335,7 +336,7 @@ namespace uel {
 
         // HUD 用に、このフレームの相手を覚える（Blackboard が元。HUD・表示は Get… で読む）
         targetId = blackboard.GetEntity(bbTarget);
-        healTargetId = blackboard.GetEntity(bbHealTarget);
+        healTargetId = healingThisFrame ? blackboard.GetEntity(bbHealTarget) : EntityId{};     // 本当に回復したときだけ（HealTarget は「回復したい相手」。AI-9c）
         reviveTargetId = blackboard.GetEntity(bbReviveTarget);
         reviving = revivingThisFrame;
 

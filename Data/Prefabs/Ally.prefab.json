@@ -1,5 +1,5 @@
 {
-    "schemaVersion": 30,
+    "schemaVersion": 31,
     "prefab": {
         "name": "Ally",
         "transform": {
@@ -160,8 +160,20 @@
         "uiButton3": "",
         "uiNext3": "",
         "alTree": "Ally",
-        "alTreeTank": "Ally_Tank",
+        "alTreeTank": "",
         "alTreeDPS": "",
-        "alTreeSupport": ""
+        "alTreeSupport": "",
+        "alUsePerception": true,
+        "hasPerception": false,
+        "pcSight": 30.0,
+        "pcLoseSight": 35.0,
+        "pcAngle": 140.0,
+        "pcNear": 3.0,
+        "pcMaxAge": 5.0,
+        "pcInterval": 0.20000000298023225,
+        "pcTraces": 4,
+        "pcHear": 30.0,
+        "pcUseHearing": true,
+        "pcUseDamage": true
     }
 }
