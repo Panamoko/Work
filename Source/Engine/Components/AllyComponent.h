@@ -162,6 +162,7 @@ namespace uel {
         friend class BTTask_AllyRevive;
         friend class BTTask_AllyHeal;
         friend class BTTask_AllyShoot;
+        friend class BTTask_AllyReload;
 
         // 経路に沿って goal へ動き、最後に地面と重力をかける（UE の PathFollowingComponent ＋ CharacterMovementComponent）。
         // stopDist まで近づいたら止まり、goDist より離れたら動き出す（境目で動く・止まるを繰り返さない）。止まっている間は face のほうを向く。

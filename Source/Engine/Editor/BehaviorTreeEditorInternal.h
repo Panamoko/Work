@@ -26,8 +26,8 @@ namespace uel {
         constexpr float kPadY = 6.0f;
         constexpr float kGapX = 24.0f;      // 兄弟の箱のすき間
         constexpr float kGapY = 64.0f;      // 親と子の段のすき間
-        constexpr float kDetailsW = 360.0f; // 右の欄の幅（画面上）
-        constexpr float kLabelX = 130.0f;   // 右の欄で、設定の名前の右に値を出す位置
+        constexpr float kDetailsW = 430.0f; // 右の欄の幅（画面上）
+        constexpr float kLabelX = 190.0f;   // 右の欄で、設定の名前の右に値を出す位置（いちばん長い enemyDistanceKey が入る幅）
 
         const ImU32 kActiveCol = IM_COL32(255, 210, 80, 255);      // 動いているノード（黄色）
         const ImU32 kDimCol = IM_COL32(170, 170, 170, 255);

@@ -201,11 +201,11 @@ namespace uel {
 
     void BTComposite_UtilitySelector::InitMemory(std::uint8_t* mem) const
     {
-        Memory& m = Mem<Memory>(mem);
-        m.child = -1;
-        m.scores.tick = 0;          // 点数の配列は、出すときに全部書くのでここでは消さない
-        m.scores.picked = -1;
+        // scores は消さない：1フレームで終わる枝は毎フレーム入り直すので、ここで消すと「1つ前のフレームに使った子」が分からなくなる。
+        // 古い点数かどうかは、使う側が tick で見分ける（木をセットした直後は memory が全部 0 なので tick も 0 ＝まだ出していない）
+        Mem<Memory>(mem).child = -1;
     }
+
 
     const BTComposite_UtilitySelector::Scores* BTComposite_UtilitySelector::LastScores(const BTInstance& inst) const
     {
@@ -228,9 +228,15 @@ namespace uel {
         Memory& m = Mem<Memory>(mem);
         Scores& s = m.scores;
         const int n = ChildCount();
+        const std::uint32_t now = ctx.instance.TickCount();
+
+        // 1つ前のフレームに使った子（momentum。AI-9c）。点数を書き換える前に読む。
+        // ちょうど1つ前の Tick の物だけ使う（別の枝が動いていた・木が止まっていた間の古い選択は、ひいきしない）
+        const int last = (s.tick != 0 && s.tick + 1 == now) ? s.picked : -1;
+
         float* score = s.score;     // 点数は memory に置く（そのまま表示にも残る。AI-9b）
         for (int i = 0; i < n; ++i) score[i] = ScoreChild(ctx, ChildAt(i), s.input[i]);
-        s.tick = ctx.instance.TickCount();
+        s.tick = now;
         s.picked = -1;
 
         int skip = -1;      // このフレームはもう試さない子（動いていて Failure で終わった子）
@@ -254,13 +260,16 @@ namespace uel {
             }
         }
 
-        // 点数の高い順に並べる（挿入ソート。同点は左の子が先。子は数個なので速く、メモリも確保しない）。点数 0 の子は外す
+        // 点数の高い順に並べる（挿入ソート。同点は左の子が先。子は数個なので速く、メモリも確保しない）。点数 0 の子は外す。
+        // rank は順番を決めるための点数：1つ前のフレームに使った子だけ switchMargin を足す。点数 0 の子には足さない（0 は「しない」のまま）
+        float rank[kMaxChildren];
         int order[kMaxChildren];
         int count = 0;
         for (int i = 0; i < n; ++i) {
             if (i == skip || score[i] <= 0.0f) continue;
+            rank[i] = score[i] + ((i == last) ? switchMargin : 0.0f);
             int j = count++;
-            while (j > 0 && score[order[j - 1]] < score[i]) { order[j] = order[j - 1]; --j; }
+            while (j > 0 && rank[order[j - 1]] < rank[i]) { order[j] = order[j - 1]; --j; }
             order[j] = i;
         }
         // Selector と同じく、最初に Success か Running になった子を使う（Decorator が通らない子は Run が Failure を返す）
@@ -273,6 +282,7 @@ namespace uel {
         }
         return BTStatus::Failure;
     }
+
 
     // ---- 表示用の入口（AI-9b）----
     namespace {

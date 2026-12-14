@@ -57,18 +57,55 @@ namespace uel {
         BlackboardKey targetKey;
     };
 
+    // リロードを始める（AI-9c）。「いつ詰め替えるか」は Task では決めず、付ける点数（UtilityScore）が決める。
+// 始めたフレームだけ Success。リロード中・満タンなら Failure（＝次の子へ。詰め替えている間も、回復・起こすはできる）。
+// リロードの時間は WeaponUpkeep が毎フレーム進める
+    class BTTask_AllyReload : public BTTask {
+    public:
+        explicit BTTask_AllyReload(std::string name = {}) : BTTask(std::move(name)) {}
+        static constexpr const char* kType = "AllyReload";
+        const char* TypeName() const override { return kType; }
+    protected:
+        BTStatus OnTick(BTContext& ctx, std::uint8_t* mem) const override;
+    };
+
     // 毎フレームの手の準備（間隔 0 ＝毎フレーム）：撃つまでの時間を減らす、武器の時間を進める（リロード・連射の間隔）、
     // 敵のいない時間を数える、タクティカルリロード（敵のいない状態が 1 秒続き、弾が 1/4 以下なら詰め替える）。
-    // 回復・撃つより先に動く（Service は付いたノードの子より先に動く）。AI-2 までの Update の 5) の最初の部分と同じ
+    // 回復・撃つより先に動く（Service は付いたノードの子より先に動く）。AI-2 までの Update の 5) の最初の部分と同じ。
+    //
+    // writeKeys をオンにすると、点数の材料（弾の割合・狙う敵までの距離）を Blackboard に書く（AI-9c）。
+    // 子の点数より先に動くので、UtilityScore はこのフレームの値を読める。既定はオフ（今までの木は何も変わらない）
     class BTService_AllyWeaponUpkeep : public BTService {
     public:
+        // 狙う敵がいないときに書く距離（m）。「とても遠い」と同じに扱う
+        static constexpr float kNoEnemyDistance = 99.0f;
+
         explicit BTService_AllyWeaponUpkeep(std::string name = {}, BlackboardKey targetKey = {}) : BTService(std::move(name), 0.0f), targetKey(targetKey) {}
         static constexpr const char* kType = "AllyWeaponUpkeep";
         const char* TypeName() const override { return kType; }
-        void VisitProperties(BTPropertyVisitor& v) override { v.Key("targetKey", targetKey, BTKeyType(BlackboardKeyType::Entity)); }
+        void VisitProperties(BTPropertyVisitor& v) override
+        {
+            v.Key("targetKey", targetKey, BTKeyType(BlackboardKeyType::Entity));
+            v.Bool("tacticalReload", tacticalReload);
+            // キー2つは、書くときだけ見せる（UtilityScore の key と同じ形。オフの木にキーが無くても、読み込みのエラーにならない）
+            v.Bool("writeKeys", writeKeys);
+            if (writeKeys) {
+                v.Key("ammoKey", ammoKey, BTKeyType(BlackboardKeyType::Float));
+                v.Key("enemyDistanceKey", enemyDistanceKey, BTKeyType(BlackboardKeyType::Float));
+            }
+            else {
+                ammoKey = enemyDistanceKey = BlackboardKey{};      // 見えない所に古い番号を残さない（キーを消すと番号がずれるため）
+            }
+        }
         void TickService(BTContext& ctx, std::uint8_t* mem) const override;
     private:
         BlackboardKey targetKey;
+        bool          tacticalReload = true;    // 敵のいない間の自動の詰め替え。点数で決める木（AllyReload を入れた木）ではオフにする
+        bool          writeKeys = false;
+        BlackboardKey ammoKey;                  // Float：弾の残り ÷ 装弾数（0 から 1）
+        BlackboardKey enemyDistanceKey;         // Float：狙う敵までの距離（m）。いなければ kNoEnemyDistance
     };
+
+
 
 } // namespace uel

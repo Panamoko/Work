@@ -53,6 +53,7 @@ namespace uel {
         registry.RegisterNode<BTTask_AllyRevive>(u8"着いていれば起こす");
         registry.RegisterNode<BTTask_AllyHeal>(u8"回復の線をつなぐ");
         registry.RegisterNode<BTTask_AllyShoot>(u8"見えていれば撃つ");
+        registry.RegisterNode<BTTask_AllyReload>(u8"リロードを始める（いつ始めるかは点数で決める）");
     }
 
     std::shared_ptr<BehaviorTree> BuildDefaultAllyTree()

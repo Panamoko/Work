@@ -90,8 +90,11 @@ namespace uel {
     // 毎回（入るたび・動いている間は毎フレーム）子の点数を出し、高い順に Selector と同じく試す：
     //   最初に Success か Running になった子を使う。Failure なら次に点数の高い子へ。点数 0 の子は試さない。
     //   同点は左の子が先（Selector と同じ並び）。UtilityScore の付いていない子は点数 0。
-    // 子が動いている（Running）間は、ほかの子の点数が今の子より switchMargin 以上高くなったときだけ乗り換える
-    // （点数が少し揺れるたびに行動が替わるのを防ぐ。ヒステリシス）。
+    // 今の子を少しひいきする（switchMargin。点数が少し揺れるたびに行動が替わるのを防ぐ。ヒステリシス）：
+    //   ・子が動いている（Running）間は、ほかの子の点数が今の子より switchMargin 以上高くなったときだけ乗り換える。
+    //   ・1フレームで終わる子（AI 仲間の手の Task）にも効くように、1つ前のフレームに使った子は、
+    //     点数に switchMargin を足してから順番を決める（IAUS の momentum。AI-9c）。
+    //     足すのは順番を決めるときだけで、表示の点数（Scores）は足す前のまま。
     // Decorator の LowerPriority の止め方は使わない（優先度は点数で決まるので）。
     class BTComposite_UtilitySelector : public BTComposite {
     public:

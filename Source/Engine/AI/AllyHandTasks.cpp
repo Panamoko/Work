@@ -122,6 +122,19 @@ namespace uel {
         return BTStatus::Success;
     }
 
+    // ---- リロード（AI-9c）----
+    BTStatus BTTask_AllyReload::OnTick(BTContext& ctx, std::uint8_t* mem) const
+    {
+        (void)mem;
+        Entity& self = ctx.game.self;
+        AllyComponent* ally = self.GetComponent<AllyComponent>();
+        if (!ally) return BTStatus::Failure;
+        WeaponState* state = nullptr;
+        const WeaponStats& weapon = ally->CurrentWeapon(self, state);
+        // StartReload は、始めたときだけ true（リロード中・満タンなら false ＝次の子へ）
+        return StartReload(weapon, *state) ? BTStatus::Success : BTStatus::Failure;
+    }
+
     // ---- 毎フレームの手の準備 ----
     void BTService_AllyWeaponUpkeep::TickService(BTContext& ctx, std::uint8_t* mem) const
     {
@@ -129,8 +142,8 @@ namespace uel {
         Entity& self = ctx.game.self;
         AllyComponent* ally = self.GetComponent<AllyComponent>();
         if (!ally) return;
-        const bool hasTarget = ctx.game.world.Get(ctx.blackboard.GetEntity(targetKey)) != nullptr;
-        ally->TickAttackTimers(ctx.dt, hasTarget);      // 弾の線の残り時間・撃つまでの時間・敵のいない時間
+        Entity* target = ctx.game.world.Get(ctx.blackboard.GetEntity(targetKey));
+        ally->TickAttackTimers(ctx.dt, target != nullptr);      // 弾の線の残り時間・撃つまでの時間・敵のいない時間
 
         // 武器（3-5）：ロールの武器の時間を進める（リロード・連射の間隔。プレイヤーと同じ関数）
         WeaponState* state = nullptr;
@@ -138,9 +151,27 @@ namespace uel {
         UpdateWeapon(weapon, *state, ctx.dt);
 
         // タクティカルリロード：狙う敵がいない状態が kTacticalReloadDelay 秒続き、弾が装弾数の 1/4 以下なら、次の戦いの前に詰め替える
-        if (ally->idleTime >= kTacticalReloadDelay && state->ammo >= 0
+        if (tacticalReload && ally->idleTime >= kTacticalReloadDelay && state->ammo >= 0
             && state->ammo <= static_cast<int>(weapon.magazineSize * kTacticalReloadRatio))
             StartReload(weapon, *state);       // リロード中・満タンなら何もしない
+
+        // 点数の材料を Blackboard に書く（AI-9c）。武器の時間を進めた後なので、詰め替え終わったフレームから満タンで見える
+        if (!writeKeys) return;
+        const float ammoRatio = (weapon.magazineSize > 0)
+            ? static_cast<float>(state->ammo) / static_cast<float>(weapon.magazineSize) : 1.0f;
+        ctx.blackboard.SetFloat(ammoKey, ammoRatio);
+
+        // UtilityScore の DistanceToKey は、相手がいないと「材料が取れない ＝ 0 点」になる。
+        // 敵がいないときこそ詰め替えたいので、ここでは「とても遠い」という数にして書く
+        float distance = kNoEnemyDistance;
+        const auto* t = self.GetComponent<TransformComponent>();
+        const auto* tt = target ? target->GetComponent<TransformComponent>() : nullptr;
+        if (t && tt) {
+            const XMVECTOR d = XMVectorSubtract(XMLoadFloat3(&tt->position), XMLoadFloat3(&t->position));
+            distance = XMVectorGetX(XMVector3Length(d));
+        }
+        ctx.blackboard.SetFloat(enemyDistanceKey, distance);
     }
+
 
 } // namespace uel
