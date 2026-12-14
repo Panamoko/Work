@@ -158,8 +158,9 @@
 - **見た目：ロールのモデルと武器**（2026-12-14 にユーザーが始めた。段階 6 より先に、画面の変化が見える所から）：
   - モデル：`Data/Model/ATK`（ATK.glb＋Rifle.glb）＝DPS、`SUP`（SUP.glb＋Sniper.glb・SupWeapon.glb）＝Support、`TANK`（TANK.glb＋Wrench.glb）＝Tank。3体は同じ 24 本の骨で、右手の先に武器用の骨 `WeaponContainer` がある（骨は 1.8 倍に拡大されている）。構え・走り・撃つ・リロード・倒れる・起こすのクリップは各モデルに入っている（ATK は `machinegun_*`、SUP は `infantry_*`、TANK は `knife_*`）。読み込みで左右が反転するので左手持ちに見える（直すと全モデルに影響するので、そのまま）。
   - ユーザーが合意した形：Tank は見た目だけ Wrench で攻撃は今の弾のまま（殴る攻撃はロールの武器を決めるとき）、Support はふだん Sniper・回復中だけ SupWeapon、一人称は武器だけをカメラに付ける（腕は出さない）。
-  - **見た目-1**（2026-12-14 に渡した。`Claude_deliver/look-1`。Scene の版 32）：`WeaponModelComponent`（ヘッダだけ。`meshPath, boneName, offsetPos, offsetRot, scale, fpPos, fpRot, visible`）＝武器を骨に付けて見せる（UE のソケット＋AttachToComponent）。武器を別の Entity にしない理由：表示中の MeshRenderer はすべて壁・地面になり、自分の弾が武器に当たる。描くのは `RenderSystem::RenderWeapons` / `RenderShadowWeapons`（骨の行列から拡大を取り除く。`SkinnedMesh::firstPerson` のときはカメラに付け、影は落とさない）。Inspector の欄は `Editor/WeaponModelInspector`（`InspectorPanel.cpp` は呼ぶだけ。901 行）。向きの初めの値：銃 3 つは回転 (0, 90, 90)、Wrench は (0, 0, 90)。グラフ `Data/Anim/ATK・SUP・TANK.animgraph.json`（根が LayeredBlend。下半身＝構え／走り、`Bip001-Spine` から先＝構え／撃つ、どちらにも倒れる・起こす）。確かめたこと：Debug と Release のビルド、保存の往復で全項目が残る、版 31 以前の Prefab が読める、3ロールの構え・走り・倒れる・一人称の画面。
-  - 見た目-2（次）：ロールごとの見た目を Prefab 3 つ（`Look_Tank` / `Look_DPS` / `Look_Support`）で持ち、PartySetup が Stage の始めにプレイヤーと AI 仲間へ写す。見た目-3：一人称の武器の調整と、Support の持ち替え。
+  - **見た目-1**（済み。コミット `98df9d7`。Scene の版 32）：`WeaponModelComponent`（ヘッダだけ。`meshPath, boneName, offsetPos, offsetRot, scale, fpPos, fpRot, visible`）＝武器を骨に付けて見せる（UE のソケット＋AttachToComponent）。武器を別の Entity にしない理由：表示中の MeshRenderer はすべて壁・地面になり、自分の弾が武器に当たる。描くのは `RenderSystem::RenderWeapons` / `RenderShadowWeapons`（骨の行列から拡大を取り除く。`SkinnedMesh::firstPerson` のときはカメラに付け、影は落とさない）。Inspector の欄は `Editor/WeaponModelInspector`（`InspectorPanel.cpp` は呼ぶだけ。901 行）。向きの初めの値：銃 3 つは回転 (0, 90, 90)、Wrench は (0, 0, 90)。グラフ `Data/Anim/ATK・SUP・TANK.animgraph.json`（根が LayeredBlend。下半身＝構え／走り、`Bip001-Spine` から先＝構え／撃つ、どちらにも倒れる・起こす）。確かめたこと：Debug と Release のビルド、保存の往復で全項目が残る、版 31 以前の Prefab が読める、3ロールの構え・走り・倒れる・一人称の画面。撃つ・走りながら撃つ・Wrench を振る動きもコミットの後に確かめた。**Shader はふつうの Toon（既定の値）を使う**：今のロボット（Ally・Player の Prefab）の Shader は金属とテクスチャの単純化が入っていて、兵士のモデルに使うと服が白っぽい金属になる。コミットされた `Look_DPS.prefab.json` はグラフと Shader が空だったので、3ロール分の Prefab を作って渡した（`Claude_deliver/look-1/Data/Prefabs`）。
+  - **見た目-2**（2026-12-14 に渡した。`Claude_deliver/look-2`。保存の版は変えない）：ロールごとの着せ替え用 Prefab 3 つ（`Data/Prefabs/Look_Tank` / `Look_DPS` / `Look_Support`。SkinnedMesh・Animator・Shader・WeaponModel・Hitbox だけを持ち、Scene には出さない）。パスの表は `PartySetupComponent.cpp` の `LookPrefabPath` の1か所。Stage の始めに `ApplyRoleLook` が、Prefab を関数の中だけの World に出し、その5つの Component を複製してプレイヤーと AI 仲間に入れ替える（`SkinnedMesh::firstPerson` は元の値に戻す。Prefab が読めなければ今までの見た目のまま、VS の「出力」に理由）。当たり判定は兵士の背丈（胴 0.3〜1.2・太さ 0.3、頭 1.5・0.2）。Player・Ally の Prefab の見た目は、読めなかったときの代わりとして残る。確かめたこと：Debug と Release のビルド、Stage を3ロールで始めて、プレイヤーと仲間2人のモデル・武器・グラフ・当たり判定がロールどおり、一人称の武器、3人が並ぶ画面。
+  - 見た目-3（次）：一人称の武器の調整と、Support の持ち替え。
 - **画面に出すゲームの文字**：「**蘇**」は ImGui の日本語の範囲（`GetGlyphRangesJapanese`）に入っていない（「?」になる。`imgui_draw.cpp` の表で確かめた）。HUD では「起こす」と書く。ほかの漢字も、HUD に新しく使うときは範囲に入っているか確かめる（仲・間・助・待・長・押は入っている）。
 
 ### コードを調べて分かったこと（新しいゲームで効いてくる所）
@@ -476,6 +477,7 @@ Source/Engine/
 | GameRule | 勝敗判定 → Scene遷移 | `winScene, loseScene, endDelay` |
 | ScreenUI | Title / Result / ロール選択の画面 | `title, subtitle, buttonText, nextScene, showResult, roleSelect`（オンで3つのロールのボタン。1-3b）、`button2Text, button2Scene, button3Text, button3Scene`（2・3 つ目のボタン。版 29。5-5c） |
 | PrefabInstance | どの Prefab から作ったか | `path` |
+| WeaponModel | 手に持つ武器を骨に付けて見せる（見た目だけ。見た目-1。0章「見た目」）。SkinnedMesh と同じ Entity に付ける。描くのは `RenderSystem::RenderWeapons` | `meshPath, boneName, offsetPos, offsetRot, scale, fpPos, fpRot, visible`（保存する。版 32） |
 
 ### 今のゲームの仕様（実装済みの部分。新しい方針は0章）
 今の実装は「1人のプレイヤーが、1種類の敵のウェーブを倒す」形。0章の協力型 PvE へ、ロードマップに沿って作り変えていく。
@@ -583,7 +585,7 @@ Source/Engine/
 - Prefab：`Data/Prefabs/<名前>.prefab.json`（Entity 1個ぶん。位置は 0 で保存）
 - アニメーショングラフ：`Data/Anim/<名前>.animgraph.json`（6章）
 - Behavior Tree：`Data/AI/<名前>.bt.json`（12章。AI-6）。今あるのは `Ally.bt.json`（AI 仲間の木）。形の版は `kBehaviorTreeFileVersion = 2`（`Serialization/BehaviorTreeSerializer.cpp`。1 最初 / 2 ノードのエディタ上の箱の位置 `x` `y`。AI-7b-1）。rapidjson で直接読み書きする（ノードの種類ごとに設定値が違うため）。種類・列挙・キーは名前で書く
-- **Scene の schemaVersion は現在 31。** ファイルの版に存在する項目だけを読む方式なので、古いファイルもそのまま読める。
+- **Scene の schemaVersion は現在 32。** ファイルの版に存在する項目だけを読む方式なので、古いファイルもそのまま読める。
 
 | 版 | 追加した項目 |
 |---|---|
@@ -616,6 +618,7 @@ Source/Engine/
 | 29 | ScreenUI の2・3つ目のボタン（`uiButton2, uiNext2, uiButton3, uiNext3`） |
 | 30 | Ally の Behavior Tree の木（`alTree, alTreeTank, alTreeDPS, alTreeSupport`。AI-7c） |
 | 31 | AI の目と耳（`alUsePerception, hasPerception, pcSight, pcLoseSight, pcAngle, pcNear, pcMaxAge, pcInterval, pcTraces, pcHear, pcUseHearing, pcUseDamage`。AI-8d）。版 30 以前は `alUsePerception` が true、AIPerception は無し（Play の始めに Ally が既定の値で付ける） |
+| 32 | 手に持つ武器のモデル（`hasWeaponModel, wmMesh, wmBone, wmVisible, wmScale, wmPos, wmRot, wmFpPos, wmFpRot`。見た目-1） |
 
 - **項目を置き換えたときの読み方（版 16 の例）**：`shSpecPower` は `if (g_loadSchema >= 12 && g_loadSchema <= 15)` で古い版のときだけ読む。`shRoughness` は初期値 −1（ファイルに無かった印）にしておき、`FromDTO` でマイナスなら `RoughnessFromSpecularPower` で換算する。cereal の JSON は名前で探すので、読む順番がファイルの並びと違っても読める。
 - `ShadingMode` は数値で保存している。**並び順を変えない**（増やすときは末尾）。
@@ -771,7 +774,7 @@ Source/Engine/
 | 2026-12-07 | AI | Animation | **StateMachineBehaviour**（Unity と同じ、ステートに付けて Enter / Update / Exit で呼ばれる部品）を Anim Graph のステートマシンに足す計画。計画は `C:\Users\2240192\Desktop\Claude_deliver\SMB-plan\StateMachineBehaviour_計画.md`（SMB-1 呼ばれる仕組み → SMB-2 基本の Behaviour と表 → SMB-3 保存＝グラフの版 8 → SMB-4 エディタ。目安 3.5〜4.5 日）。つなぐ所：`AnimStateMachineNode::StartTransition`（入った・出た）、`AnimationSystem::Update`（Play 中だけ呼ぶ引数を足す。`Engine.cpp` に1行）、`AnimatorComponent::events` / `WasFired`（出来事をゲームへ）。始める前にユーザーが決めること：Exit の時刻（遷移の始まり＝おすすめ／ブレンドの終わり）、Behaviour にどこまでさせるか（パラメータと出来事だけ＝おすすめ）、始める時期 | 計画のみ（始めるかはユーザーが決める）。受けるセッション：Animation |
 | 2026-12-11 | AI | ゲーム | （知らせ）AI-8b で、ゲームのファイル2つに出来事を伝える行を足した（ユーザーの指示）：`Game/Weapon.cpp` の `FireWeapon` が1発目に当たった物を覚え、撃つたびに `ReportNoiseEvent(ctx.world, origin, 1.0f, ctx.self.id, firstHit)`（銃声）。`Components/OpponentComponent.cpp` の攻撃が HP を減らしたときに `ReportDamageEvent(ctx.world, target->id, self.id, t->position)`（`if` の中を波かっこにした）。どちらも `#include "Engine/AI/AIStimulus.h"`。直すときはこの行を残す。新しい音・攻撃（段階 7 のボスの攻撃など）も同じ関数を1行呼ぶと AI 仲間が気づく | AI-8b と一緒に渡した。コミットされたら済み |
 | 2026-12-14 | AI | ゲーム | （知らせ）AI-9d で `Game/WeaponTrace.cpp` の `TraceShot` を直した（ユーザーの指示）：撃つ位置が**味方の**ヒットボックスの中にあるとき、その味方だけ素通りする（無名 namespace の `IsInsideHitbox`）。重なった AI 仲間が撃てなかったため。プレイヤーの弾・回復の線にも効く（重なっている味方は回復の線の的にならない）。離れた味方で弾が止まる決まりは変えていない | 済み（コミット `7887665`） |
-| 2026-12-14 | ゲーム（見た目） | AI | （知らせ）見た目-1 が **Scene の版 32** と `InspectorPanel.cpp`・`StageSerializer.cpp`・`ViewportPanel.cpp` を使う。コミットされるまで、AI のセッションはこの3つのファイルと保存の版を変えない。次に版を上げるときは 33 から | 2026-12-14 に渡した。コミットされたら済み |
+| 2026-12-14 | ゲーム（見た目） | AI | （知らせ）見た目-1 が **Scene の版 32** と `InspectorPanel.cpp`・`StageSerializer.cpp`・`ViewportPanel.cpp` を使う。コミットされるまで、AI のセッションはこの3つのファイルと保存の版を変えない。次に版を上げるときは 33 から | 済み（コミット `98df9d7`） |
 | 2026-11-30 | AI | Animation | （任意・急がない）Anim Graph のキャンバスの共通の処理（パン・ホイールの拡大縮小・方眼・文字の拡大）を、AI のセッションが AI-7a で作る `Editor/NodeCanvas` に移すか検討する。つなぐ所：`Editor/NodeCanvas.h`（AI-7a で中身が決まる）、`AnimGraphCanvas.cpp` の `AddTextZ` `TextSizeZ` `ApplyWheelZoom` `DrawCanvasBackground` | AI-7a の後に。受けるセッション：Animation |
 
 **最優先は 0章のロードマップ**（協力型 PvE のゲーム作り）。段階 1「3人チーム」・2「基本の AI 戦闘」・4「ダウン・蘇生」・5「ウェーブ・勝敗」（Title から Result まで一周。2026-11-30）は済み。段階 3「武器」は仕組みだけ済み（武器の種類と値はキャラのモデルが決まってから）。**次は AI Editor（AI のセッション。12章）**。段階 6「アビリティ」はその後（2026-11-30 にユーザーが決めた。計画はまだ。始めるときに全体の分け方とユーザーの決めることを出す。エフェクト・音が関わるので、2章「分野をまたぐ作業の引き継ぎ」に沿って分ける）。**AI のセッションが `AllyComponent` を触っている間、ゲームのセッションは `AllyComponent.*` を変えない**（同じファイルを2つのセッションで同時に直さない）。各段階はさらに小さく分け、1つずつビルドと動作確認をする。資料の優先度は、ロール選択・チームと AI 仲間が最優先、武器・HP と蘇生・ウェーブ・HUD が高、アビリティが中〜高、敵・ボスと演出が中、AI の集合指示が低〜中（基本の AI ができてから）。
