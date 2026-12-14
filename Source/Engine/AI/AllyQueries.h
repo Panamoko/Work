@@ -26,7 +26,10 @@ namespace uel {
         constexpr float kReviveReach = 1.2f;
         // 起こせる距離（m。水平。プレイヤーと同じ 2m。4-3。AI-5 で AllyComponent.cpp から移した）
         constexpr float kReviveRange = 2.0f;
-
+        // 味方（AI 仲間・プレイヤー）とこれ（m。中心どうし。水平）より近づいたら離れる（AI-9d。起こす距離 1.2m より小さくして、蘇生のじゃまをしない）
+        constexpr float kPersonalSpace = 0.9f;
+        // 離れるときの速さの上限（m/s。AI-9d）
+        constexpr float kSeparationSpeed = 3.0f;
         // XZ 平面での距離（高さの違いは見ない）
         float DistXZ(const DirectX::XMFLOAT3& a, const DirectX::XMFLOAT3& b);
 

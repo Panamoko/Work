@@ -21,6 +21,14 @@
     {
       "name": "Incapacitated",
       "type": "Bool"
+    },
+    {
+      "name": "AmmoRatio",
+      "type": "Float"
+    },
+    {
+      "name": "EnemyDistance",
+      "type": "Float"
     }
   ],
   "root": {
@@ -116,8 +124,10 @@
             "interval": 0.0,
             "props": {
               "targetKey": "TargetActor",
-              "tacticalReload": true,
-              "writeKeys": false
+              "tacticalReload": false,
+              "writeKeys": true,
+              "ammoKey": "AmmoRatio",
+              "enemyDistanceKey": "EnemyDistance"
             }
           }
         ],
@@ -232,6 +242,49 @@
                   "exponent": 1.0,
                   "shiftX": 0.0,
                   "shiftY": 0.6
+                }
+              }
+            ]
+          },
+          {
+            "type": "AllyReload",
+            "name": "Reload",
+            "x": 1320.0,
+            "y": 340.0,
+            "props": {},
+            "decorators": [
+              {
+                "type": "UtilityScore",
+                "name": "AmmoLow",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "input": "KeyValue",
+                  "key": "AmmoRatio",
+                  "rangeMin": 0.25,
+                  "rangeMax": 0.65,
+                  "curve": "Linear",
+                  "slope": -1.0,
+                  "exponent": 1.0,
+                  "shiftX": 0.0,
+                  "shiftY": 1.0
+                }
+              },
+              {
+                "type": "UtilityScore",
+                "name": "EnemyFar",
+                "abort": "None",
+                "inverse": false,
+                "props": {
+                  "input": "KeyValue",
+                  "key": "EnemyDistance",
+                  "rangeMin": 6.0,
+                  "rangeMax": 25.0,
+                  "curve": "Linear",
+                  "slope": 0.8,
+                  "exponent": 1.0,
+                  "shiftX": 0.0,
+                  "shiftY": 0.0
                 }
               }
             ]

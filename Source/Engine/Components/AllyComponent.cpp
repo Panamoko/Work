@@ -279,6 +279,68 @@ namespace uel {
         StepLocomotion(ctx);
     }
 
+
+    // 近づきすぎた味方から離れる（AI-9d。群れの動きの Separation。UE の RVO Avoidance・Detour Crowd に近い役割）。
+// 体をぶつけて止めるのではなく、足りない距離の分だけ少しずつ横へずれる（細い道でも詰まりにくい）。動くのは AI だけで、プレイヤーは押さない
+    void AllyComponent::SeparateFromFriends(GameContext& ctx)
+    {
+        using namespace allyai;
+        auto* t = ctx.self.GetComponent<TransformComponent>();
+        if (!t || ctx.dt <= 0.0f) return;
+
+        // 1) 近い味方ごとに「離れたい向き × 足りない距離」を足し合わせる
+        float pushX = 0.0f, pushZ = 0.0f;
+        for (const auto& slot : ctx.world.Slots()) {
+            if (!slot || slot.get() == &ctx.self) continue;
+            // 先に距離で落とす（ほとんどの Entity はここで終わる）
+            auto* ot = slot->GetComponent<TransformComponent>();
+            if (!ot) continue;
+            float dx = t->position.x - ot->position.x;
+            float dz = t->position.z - ot->position.z;
+            const float distSq = dx * dx + dz * dz;
+            if (distSq >= kPersonalSpace * kPersonalSpace) continue;
+            if (std::fabs(t->position.y - ot->position.y) > 1.5f) continue;     // 橋の上と下など、高さが違う
+
+            // 離れる相手は、HP の残っている AI 仲間とプレイヤー。ダウンした味方からは離れない（そばで起こすため）
+            const bool isPlayer = (slot->GetComponent<PlayerComponent>() != nullptr);
+            if (!isPlayer && !slot->GetComponent<AllyComponent>()) continue;
+            auto* hp = slot->GetComponent<HPComponent>();
+            if (hp && hp->hp <= 0.0f) continue;
+
+            float dist = std::sqrt(distSq);
+            if (dist < 1e-3f) {     // 完全に同じ位置：番号の大小で、反対の向きに分かれる
+                dx = (ctx.self.id.index < slot->id.index) ? 1.0f : -1.0f;
+                dz = 0.0f;
+                dist = 1.0f;        // 向き（dx, dz）の長さ
+            }
+            const float lack = kPersonalSpace - std::sqrt(distSq);      // 足りない距離
+            const float share = isPlayer ? 1.0f : 0.5f;                 // AI 同士は半分ずつ。プレイヤーは動かないので、AI が全部よける
+            pushX += dx / dist * lack * share;
+            pushZ += dz / dist * lack * share;
+        }
+
+        const float push = std::sqrt(pushX * pushX + pushZ * pushZ);
+        if (push < 0.02f) return;       // 2cm 未満は気にしない（細かく震えないように）
+
+        // 2) 1フレームに動く量には上限を付ける（瞬間移動に見えないように）
+        const float step = (std::min)(push, kSeparationSpeed * ctx.dt);
+        XMFLOAT3 next = t->position;
+        next.x += pushX / push * step;
+        next.z += pushZ / push * step;
+
+        // 3) 歩ける所から、歩けない所（崖・海・木・範囲の外）へは出ない
+        if (ctx.nav) {
+            int cx = 0, cz = 0, nx = 0, nz = 0;
+            const bool walkableNow = ctx.nav->WorldToCell(t->position, cx, cz) && !ctx.nav->Blocked(cx, cz);
+            const bool walkableNext = ctx.nav->WorldToCell(next, nx, nz) && !ctx.nav->Blocked(nx, nz);
+            if (walkableNow && !walkableNext) return;
+        }
+        t->position = next;
+        movedSpeed = (std::max)(movedSpeed, step / ctx.dt);     // 足のアニメを、動いた速さに合わせる
+    }
+
+
+
     // 4) 地面と重力（AI-5 で関数にした。中身は AI-2 までの Update の 4 と同じ）。地面の判定は全部のメッシュの三角形を調べて重いので、
     //    「横に動いたとき」と「空中にいるとき」だけ行う（止まって立っている間は調べない）
     void AllyComponent::StepLocomotion(GameContext& ctx)
@@ -286,6 +348,7 @@ namespace uel {
         auto* t = ctx.self.GetComponent<TransformComponent>();
         if (!t) return;
         const float dt = ctx.dt;
+        if (!incapacitated) SeparateFromFriends(ctx);      // 味方と重ならないように離れる（AI-9d。倒れている間は動かない）
         const bool movedXZ = (t->position.x != frameStartPos.x || t->position.z != frameStartPos.z);
         if (movedXZ || !grounded) {
             velY -= 15.0f * dt;

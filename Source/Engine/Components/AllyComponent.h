@@ -170,6 +170,8 @@ namespace uel {
         void MoveAlongPath(GameContext& ctx, const DirectX::XMFLOAT3& goal, float stopDist, float goDist, const DirectX::XMFLOAT3& face);
         // 地面と重力（UE の CharacterMovementComponent の落下と着地）。横に動いたとき・空中にいるときだけ地面を調べる
         void StepLocomotion(GameContext& ctx);
+        // 近づきすぎた味方（AI 仲間・プレイヤー）から少しずつ離れる（AI-9d）。StepLocomotion が地面を調べる前に呼ぶ
+        void SeparateFromFriends(GameContext& ctx);
         // 撃つまでの時間・弾の線の残り時間を減らし、敵のいない時間を数える（毎フレーム。戦闘不能の間も）
         void TickAttackTimers(float dt, bool hasTarget);
         // 今の武器：ロールの Component があればロールの武器（値は表、状態はロールの Component）、無ければ既定の武器

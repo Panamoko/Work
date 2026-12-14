@@ -61,6 +61,23 @@ namespace uel {
             return meshE;
         }
 
+        // 点が、ヒットボックス（胴体カプセル＋頭の球）の中にあるか（AI-9d）。カプセルは「中心線からの距離が太さ以下」で調べる
+        bool IsInsideHitbox(const XMFLOAT3& p, const HitboxComponent::WorldShapes& ws)
+        {
+            const XMVECTOR point = XMLoadFloat3(&p);
+            const XMVECTOR head = XMVectorSubtract(point, XMLoadFloat3(&ws.headC));
+            if (XMVectorGetX(XMVector3LengthSq(head)) <= ws.headR * ws.headR) return true;
+
+            const XMVECTOR a = XMLoadFloat3(&ws.bodyA);
+            const XMVECTOR axis = XMVectorSubtract(XMLoadFloat3(&ws.bodyB), a);
+            const float axisSq = XMVectorGetX(XMVector3LengthSq(axis));
+            float s = 0.0f;         // 中心線の上で、点にいちばん近い所（0 = 下端、1 = 上端）
+            if (axisSq > 1e-8f) s = XMVectorGetX(XMVector3Dot(XMVectorSubtract(point, a), axis)) / axisSq;
+            s = (std::max)(0.0f, (std::min)(1.0f, s));
+            const XMVECTOR nearest = XMVectorAdd(a, XMVectorScale(axis, s));
+            return XMVectorGetX(XMVector3LengthSq(XMVectorSubtract(point, nearest))) <= ws.bodyR * ws.bodyR;
+        }
+
     } // namespace
 
     ShotHit TraceShot(GameContext& ctx, const XMFLOAT3& origin, const XMFLOAT3& dir, float maxDistance)
@@ -76,6 +93,7 @@ namespace uel {
             auto* hb = ge->GetComponent<HitboxComponent>();
             if (!gt || !hb) continue;
             auto ws = hb->GetWorldShapes(*gt);
+            if (IsFriendly(self, *ge) && IsInsideHitbox(origin, ws)) continue;     // 撃つ位置が体の中＝重なっている味方は素通り（AI-9d）
             float tt;
             if (RaySphere(origin, dir, ws.headC, ws.headR, tt) && tt < hbT) { hbT = tt; hbE = ge; head = true; }
             if (RayCapsule(origin, dir, ws.bodyA, ws.bodyB, ws.bodyR, tt) && tt < hbT) { hbT = tt; hbE = ge; head = false; }
