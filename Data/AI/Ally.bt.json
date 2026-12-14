@@ -153,9 +153,9 @@
                   "rangeMax": 0.65,
                   "curve": "Linear",
                   "slope": -0.4,
-                  "exponent": 0.9,
+                  "exponent": 1.0,
                   "shiftX": 0.0,
-                  "shiftY": 0.0
+                  "shiftY": 0.9
                 }
               }
             ]
@@ -229,9 +229,9 @@
                   "rangeMax": 6.0,
                   "curve": "Linear",
                   "slope": -0.4,
-                  "exponent": 0.6,
+                  "exponent": 1.0,
                   "shiftX": 0.0,
-                  "shiftY": 0.0
+                  "shiftY": 0.6
                 }
               }
             ]
