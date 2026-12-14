@@ -24,6 +24,7 @@
 #include "Engine/Components/AnimatorComponent.h"
 #include "Engine/Serialization/AnimGraphSerializer.h"
 #include "Engine/Components/AIPerceptionComponent.h"
+#include "Engine/Components/WeaponModelComponent.h"
 
 #include <fstream>
 #include <vector>
@@ -62,7 +63,7 @@ namespace uel {
         };
 
         // 読み込み中ファイルの schemaVersion（保存時は最新）。古い版に無い項目は読まない
-        constexpr int kSchemaLatest = 31;
+        constexpr int kSchemaLatest = 32;
         int g_loadSchema = kSchemaLatest;
 
         // 版 12〜15 のファイルは「Specular Power」で保存されている。版 16 からの roughness に換算する。
@@ -134,7 +135,9 @@ namespace uel {
             float pcSight = 30.0f, pcLoseSight = 35.0f, pcAngle = 140.0f, pcNear = 3.0f, pcMaxAge = 5.0f, pcInterval = 0.2f;
             int   pcTraces = 4;
             float pcHear = 30.0f; bool pcUseHearing = true, pcUseDamage = true;
-
+            // 手に持つ武器のモデル（v32。見た目-1）。初期値は WeaponModelComponent と同じ
+            bool  hasWeaponModel = false; std::string wmMesh, wmBone = "WeaponContainer"; bool wmVisible = true; float wmScale = 1.0f;
+            Vec3DTO wmPos{ 0.0f, 0.0f, 0.0f }, wmRot{ 0.0f, 90.0f, 90.0f }, wmFpPos{ 0.24f, -0.28f, 0.65f }, wmFpRot{ 0.0f, 0.0f, 0.0f };
             template<class A> void serialize(A& ar) {
                 ar(CEREAL_NVP(name), CEREAL_NVP(transform), CEREAL_NVP(hasMesh), CEREAL_NVP(mesh),
                     CEREAL_NVP(hasHP), CEREAL_NVP(hp), CEREAL_NVP(maxHp),
@@ -196,7 +199,10 @@ namespace uel {
                 if (g_loadSchema >= 31)
                     ar(CEREAL_NVP(alUsePerception), CEREAL_NVP(hasPerception), CEREAL_NVP(pcSight), CEREAL_NVP(pcLoseSight),
                         CEREAL_NVP(pcAngle), CEREAL_NVP(pcNear), CEREAL_NVP(pcMaxAge), CEREAL_NVP(pcInterval), CEREAL_NVP(pcTraces),
-                        CEREAL_NVP(pcHear), CEREAL_NVP(pcUseHearing), CEREAL_NVP(pcUseDamage));                  // v31
+                        CEREAL_NVP(pcHear), CEREAL_NVP(pcUseHearing), CEREAL_NVP(pcUseDamage));    
+                if (g_loadSchema >= 32)
+                    ar(CEREAL_NVP(hasWeaponModel), CEREAL_NVP(wmMesh), CEREAL_NVP(wmBone), CEREAL_NVP(wmVisible), CEREAL_NVP(wmScale),
+                        CEREAL_NVP(wmPos), CEREAL_NVP(wmRot), CEREAL_NVP(wmFpPos), CEREAL_NVP(wmFpRot));          // v32// v31
 
             }
         };
@@ -259,6 +265,17 @@ namespace uel {
                 ed.skLoop = sk->loop; ed.skVisible = sk->visible;
                 ed.skColor = { sk->color.x, sk->color.y, sk->color.z, sk->color.w };
             }
+
+            if (auto* wm = e.GetComponent<WeaponModelComponent>()) {
+                ed.hasWeaponModel = true;
+                ed.wmMesh = wm->meshPath; ed.wmBone = wm->boneName; ed.wmVisible = wm->visible; ed.wmScale = wm->scale;
+                ed.wmPos = { wm->offsetPos.x, wm->offsetPos.y, wm->offsetPos.z };
+                ed.wmRot = { wm->offsetRot.x, wm->offsetRot.y, wm->offsetRot.z };
+                ed.wmFpPos = { wm->fpPos.x, wm->fpPos.y, wm->fpPos.z };
+                ed.wmFpRot = { wm->fpRot.x, wm->fpRot.y, wm->fpRot.z };
+            }
+
+
             if (auto* ob = e.GetComponent<NavObstacleComponent>()) { ed.hasNavObs = true; ed.navHalfX = ob->halfX; ed.navHalfZ = ob->halfZ; }
             if (auto* ui = e.GetComponent<ScreenUIComponent>()) {
                 ed.hasUI = true; ed.uiTitle = ui->title; ed.uiSub = ui->subtitle;
@@ -373,6 +390,16 @@ namespace uel {
                 sk->loop = ed.skLoop; sk->visible = ed.skVisible;
                 sk->color = { ed.skColor.x, ed.skColor.y, ed.skColor.z, ed.skColor.w };
             }
+
+            if (ed.hasWeaponModel) {
+                auto* wm = e.AddComponent<WeaponModelComponent>();
+                wm->meshPath = ed.wmMesh; wm->boneName = ed.wmBone; wm->visible = ed.wmVisible; wm->scale = ed.wmScale;
+                wm->offsetPos = { ed.wmPos.x, ed.wmPos.y, ed.wmPos.z };
+                wm->offsetRot = { ed.wmRot.x, ed.wmRot.y, ed.wmRot.z };
+                wm->fpPos = { ed.wmFpPos.x, ed.wmFpPos.y, ed.wmFpPos.z };
+                wm->fpRot = { ed.wmFpRot.x, ed.wmFpRot.y, ed.wmFpRot.z };
+            }
+
             if (ed.hasNavObs) { auto* ob = e.AddComponent<NavObstacleComponent>(); ob->halfX = ed.navHalfX; ob->halfZ = ed.navHalfZ; }
             if (ed.hasUI) {
                 auto* ui = e.AddComponent<ScreenUIComponent>();

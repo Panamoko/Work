@@ -32,6 +32,7 @@
 #include "Engine/Editor/BehaviorTreeEditor.h"
 #include "Engine/Editor/AIPerceptionInspector.h"
 #include "Engine/Components/AIPerceptionComponent.h"
+#include "Engine/Editor/WeaponModelInspector.h"
 
 #include <imgui.h>
 #include <cctype>
@@ -420,7 +421,7 @@ namespace uel {
         // 並び：見た目・アニメ（Animator / Shader）→ ゲーム（Player 〜 ScreenUI）。一番下の「+ コンポーネントを追加」のメニューも同じ順
         ImGui::Separator();
         ImGui::TextUnformatted(u8"コンポーネント");
-
+        DrawWeaponModelSection(*e, device, &ComponentHeader);
         auto editStr = [](const char* label, std::string& s) {
             char b[256]; strncpy_s(b, sizeof(b), s.c_str(), _TRUNCATE);
             if (ImGui::InputText(label, b, sizeof(b))) s = b;
@@ -872,6 +873,7 @@ namespace uel {
             if (!e->GetComponent<MeshRendererComponent>() && ImGui::MenuItem(u8"MeshRendererComponent（メッシュ表示）")) e->AddComponent<MeshRendererComponent>();
             if (!e->GetComponent<SkinnedMeshComponent>() && ImGui::MenuItem(u8"SkinnedMeshComponent（アニメ付きメッシュ）")) e->AddComponent<SkinnedMeshComponent>();
             if (!e->GetComponent<AnimatorComponent>() && ImGui::MenuItem(u8"AnimatorComponent（アニメの制御）")) e->AddComponent<AnimatorComponent>();
+            if (!e->GetComponent<WeaponModelComponent>() && ImGui::MenuItem(u8"WeaponModelComponent（手に持つ武器）")) e->AddComponent<WeaponModelComponent>();
             if (!e->GetComponent<ShaderComponent>() && ImGui::MenuItem(u8"ShaderComponent（描き方・材質）")) e->AddComponent<ShaderComponent>();
             ImGui::Separator();
             if (!e->GetComponent<PlayerComponent>() && ImGui::MenuItem(u8"PlayerComponent（操作キャラ）")) e->AddComponent<PlayerComponent>();
