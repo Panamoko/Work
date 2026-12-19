@@ -27,6 +27,12 @@ namespace uel {
         return InBounds(cx, cz);
     }
 
+    bool EngineNavGrid::IsWalkable(XMFLOAT3 p) const
+    {
+        int cx = 0, cz = 0;
+        return WorldToCell(p, cx, cz) && !Blocked(cx, cz);
+    }
+
     XMFLOAT3 EngineNavGrid::CellCenterWorld(int cx, int cz) const
     {
         float ox = center.x - cols * cellSize * 0.5f;

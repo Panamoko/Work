@@ -137,6 +137,7 @@
     <ClInclude Include="Source\Engine\AI\BTNodeRegistry.h" />
     <ClInclude Include="Source\Engine\AI\BTNodes.h" />
     <ClInclude Include="Source\Engine\AI\EngineNavGrid.h" />
+    <ClInclude Include="Source\Engine\AI\NavigationData.h" />
     <ClInclude Include="Source\Engine\AI\UtilityAI.h" />
     <ClInclude Include="Source\Engine\Animation\AnimAimOffset.h" />
     <ClInclude Include="Source\Engine\Animation\AnimationClip.h" />

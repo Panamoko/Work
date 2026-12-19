@@ -14,7 +14,7 @@
 #include "Engine/Assets/MeshCache.h"
 #include "Engine/Graphics/Mesh.h"
 #include "Engine/Physics/GroundQuery.h"
-#include "Engine/AI/EngineNavGrid.h"
+#include "Engine/AI/NavigationData.h"
 #include "Engine/AI/AllyBehavior.h"
 #include "Engine/AI/AllyQueries.h"
 #include "Engine/AI/AllyServices.h"
@@ -329,12 +329,8 @@ namespace uel {
         next.z += pushZ / push * step;
 
         // 3) 歩ける所から、歩けない所（崖・海・木・範囲の外）へは出ない
-        if (ctx.nav) {
-            int cx = 0, cz = 0, nx = 0, nz = 0;
-            const bool walkableNow = ctx.nav->WorldToCell(t->position, cx, cz) && !ctx.nav->Blocked(cx, cz);
-            const bool walkableNext = ctx.nav->WorldToCell(next, nx, nz) && !ctx.nav->Blocked(nx, nz);
-            if (walkableNow && !walkableNext) return;
-        }
+        //    （NAV-0：グリッドのマスを直接見ず、経路探索の共通の入口に聞く。NavMesh に替えてもこのままでよい）
+        if (ctx.nav && ctx.nav->IsWalkable(t->position) && !ctx.nav->IsWalkable(next)) return;
         t->position = next;
         movedSpeed = (std::max)(movedSpeed, step / ctx.dt);     // 足のアニメを、動いた速さに合わせる
     }

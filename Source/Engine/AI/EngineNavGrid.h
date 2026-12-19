@@ -1,4 +1,7 @@
 #pragma once
+
+#include "Engine/AI/NavigationData.h"
+
 #include <DirectXMath.h>
 #include <vector>
 #include <cstdint>
@@ -17,8 +20,8 @@ namespace uel {
     // グリッドはメッシュや Component を知らないので、地面の調べ方は呼ぶ側（ViewportPanel）が渡す（依存を逆にする）
     using NavGroundFn = std::function<bool(float x, float z, float maxY, float& outY)>;
 
-    // XZ平面のグリッド。NavObstacleComponentからbake→A*で経路探索。
-    class EngineNavGrid {
+    // NAV-0 から、経路探索の共通の入口 NavigationData の1つ（NavMesh ができるまでの中身）
+    class EngineNavGrid : public NavigationData {
     public:
         void Configure(DirectX::XMFLOAT3 center, float cellSize, int cols, int rows);
         void Bake(World& world);
@@ -26,7 +29,8 @@ namespace uel {
         // マスごとに地面の高さを調べ、地面が無い・範囲の外・隣との段差が大きいマスを塞ぐ。経路の点の高さはマスの地面の高さになる
         void Bake(World& world, const NavGroundFn& ground, const NavGroundSettings& settings);
         bool FindPath(DirectX::XMFLOAT3 start, DirectX::XMFLOAT3 goal,
-            std::vector<DirectX::XMFLOAT3>& outPath) const;
+            std::vector<DirectX::XMFLOAT3>& outPath) const override;
+        bool IsWalkable(DirectX::XMFLOAT3 p) const override;    // そのマスが範囲の中で、塞がっていない（NAV-0）
 
         int   Cols() const { return cols; }
         int   Rows() const { return rows; }
