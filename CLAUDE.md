@@ -226,7 +226,7 @@
 - 最初から高度な AI や複雑なボスを作らない。3人チームで戦闘が成り立つ最小の形を完成させてから広げる。
 
 ### 複数のセッションで作業するときの決まり
-ユーザーは分野ごとにセッションを分けて、**同じフォルダ（同じ作業ツリー）**を触っている（2026-11-09 時点：ゲームの「リポジトリ確認」、「Shader コーディング」、「Animation コーディング」。2026-11-30 時点：ゲーム・Shader・Animation・AI）。セッションは、ほかのセッションでの変更を自動では知らない。CLAUDE.md を読むのもセッションの開始時だけ。
+ユーザーは分野ごとにセッションを分けて、**同じフォルダ（同じ作業ツリー）**を触っている（2026-11-09 時点：ゲームの「リポジトリ確認」、「Shader コーディング」、「Animation コーディング」。2026-11-30 時点：ゲーム・Shader・Animation・AI。2026-12-20 にデスクトップPCへ移り、メイン・ゲーム・AI・当たり判定・エフェクト・サウンド・軽量化・コードの構成を作った。Shader・Animation・PostProcess は作業が決まったら作る）。セッションは、ほかのセッションでの変更を自動では知らない。CLAUDE.md を読むのもセッションの開始時だけ。
 
 - **担当のフォルダ**
   | セッション | 主に触る所 |
@@ -235,11 +235,24 @@
   | Shader | `Shader/`、`Graphics/` |
   | Animation | `Animation/`、`Systems/AnimationSystem`、アニメの編集画面（`AnimEditorPanels` と `AnimGraph*`）、`Serialization/AnimGraphSerializer` |
   | AI | `AI/`（今は `EngineNavGrid`）、12章の AI Editor で作る物（`AI/` の下の Blackboard・BT など、`Editor/` の AI の画面）。※ **AI 仲間の判断（`AllyComponent.*` と Ally の Task・Service）は AI のセッションが持つ**（移す間も移した後も。2026-11-30 にユーザーが決めた。12章）。敵（`OpponentComponent`）は今までどおりゲームのセッション |
+  | 当たり判定（物理） | `Physics/`（`BoneHitShapes` など。BVH の `MeshBVH`・`GroundQuery` も）、`HitboxComponent`、`Editor/HitboxOverlay`。計画は `Claude_deliver\HB-plan\当たり判定_計画.md`（HB-1〜5）。`Game/WeaponTrace.cpp`（ゲーム）を直すときは計画の Q5 の答えに従う（2026-12-20 に作った） |
+  | エフェクト（VFX） | 新しいフォルダ（例 `Effects/`）、パーティクル・弾の軌跡・着弾・弾痕とその描画。シェーダ（加算合成・ビルボード）は Shader のセッションと相談（Shader のセッションが無い間はエフェクトのセッションが `Shader/` に新しいファイルを足してよい。既存の `.hlsl` は変えない）。出来事の入口はゲームのセッションが作る（2章「分野をまたぐ作業の引き継ぎ」。2026-12-20 に作った） |
+  | サウンド | 新しいフォルダ（例 `Audio/`）、音の読み込み・再生（XAudio2 が候補）・3D の音・BGM・音量。音を鳴らす入口（出来事）はゲームのセッションが作る（2026-12-20 に作った） |
+  | 軽量化（パフォーマンス） | 重さの計測（Release で ms。`kTargetFps = 0`）と原因の切り分け。計測の道具（Tracy・自作の計測の印など）は新しいファイルで足す。**直すのは、その場所を担当するセッションに引き継ぐ**（直し方が小さく、担当のセッションが触っていないファイルなら、メインに聞いてから自分で直してよい）（2026-12-20 に作った） |
+  | コードの構成 | ファイルの分け方・名前・重なった処理（例：`FindGround` が3か所）・900 行を超えそうなファイル・依存の向き・コメントの文字化けなど、書き方と構成の点検。**最初は調べて一覧と案を出すだけ**。直すのは、担当のセッションが触っていない時にメインが順番を決めてから（ほかのセッションのファイルを直すときは 11章の表に知らせを書く）（2026-12-20 に作った） |
+  | メイン | コードは書かない。全体の順番、CLAUDE.md の共通の章、11章の引き継ぎの表、保存の版の番号の割り当て、分野のセッションを作って最初の指示を書く（2026-12-20 から） |
+- **今の順番と割り当て**（メインが決める。2026-12-20）：
+  - `ViewportPanel.cpp` は **HB-1（当たり判定。1 か所）→ NAV-1（AI）→ エフェクト** の順に触る。前の物がコミットされるまで次は触らない。
+  - `Game/NavBake` は NAV-1（AI）が三角形を集める所を共用にする。NAV-1 がコミットされるまで、ゲームのセッションは `NavBake` を変えない。
+  - Scene の保存の版：**34 ＝ 当たり判定（HB-4）、35 ＝ AI（NAV-4）**。ほかのセッションが版を上げたくなったら、先にメインで番号をもらう。
+  - CLAUDE.md の章：当たり判定は **13章**、エフェクトは **14章**、サウンドは **15章**（各セッションが最初の作業のときに作る）。
+  - 軽量化は **16章**、コードの構成は **17章**。どちらも最初は調べるだけ（ソースに手を入れる案は、メインが順番を決めてから）。
+  - エフェクト・サウンドは、まず計画だけ（全体の分け方・ゲームとつなぐ所・ユーザーが決めること）。ゲームのセッションの出来事の入口（Gameplay Cue に当たる物）の形は、エフェクト・サウンド・ゲームの3つで同じ物を使うので、最初に案を出したセッションがユーザーと決め、11章の表に書く。
 - **共通のファイル**（`InspectorPanel.cpp`、`StageSerializer.cpp`、`ViewportPanel.cpp`、`Engine.cpp`、`EngineConfig.h`、`CLAUDE.md`）を触る作業は、**同時に2つ進めない**。
 - **作業を始める前に、今のファイルを読み直す**（`git status` と `git log` も見る）。セッションの途中でも、ユーザーがほかのセッションの変更を貼っていることがある。覚えている中身を前提に指示を書かない。
 - **1つの変更を貼ってもらったら、すぐコミットしてもらう**（コミットはユーザーが行う）。ほかのセッションの作業に移る前にコミットされていると、どの変更がどこから来たか分かり、戻すこともできる。
 - **保存の版**（Scene の `kSchemaLatest`、Environment の `kEnvSchemaLatest`、グラフの `kAnimGraphVersion`）**を上げるのは、一度に1つのセッションだけ。** 上げる前に今の値をファイルで確かめ、上げたらコミットしてもらってから次の作業へ。2つのセッションが同じ番号を使うと、違う項目が同じ版になり、古いファイルの読み込みが壊れる。
-- **CLAUDE.md は、直す直前に読み直す。** 各セッションは自分の章だけを直す（ゲームは0章・5章・7章、AI は12章（AI Editor）、Animation は6章、Shader は9章。共通の章（1〜4、8、10、11）は、必要な行だけを足す）。ほかのセッションが書いた内容を消さない。
+- **CLAUDE.md は、直す直前に読み直す。** 各セッションは自分の章だけを直す（ゲームは0章・5章・7章、AI は12章（AI Editor）、Animation は6章、Shader は9章、当たり判定は13章、エフェクトは14章、サウンドは15章、軽量化は16章、コードの構成は17章。メインは共通の章と11章の表。共通の章（1〜4、8、10、11）は、必要な行だけを足す）。ほかのセッションが書いた内容を消さない。
 - **ほかのセッションでできた物に気づいたら**（CLAUDE.md に無いファイルや機能、未コミットの変更など）、前提をユーザーに確かめ、CLAUDE.md の該当の章に足す（2026-11-09 に、LayeredBlend・エイムオフセットが CLAUDE.md に書かれていなかったことがある）。
 - ユーザーがほかのセッションに戻るときは、最初に「CLAUDE.md の〇章を読み直して。前回から〇〇が変わった」と伝えてもらうとよい。
 
@@ -260,7 +273,7 @@
 - **引き継ぎは CLAUDE.md の 11章「セッション間の引き継ぎ」の表にも書く**（どのセッションから・どのセッションへ・中身・状況）。受けた側は、作ってコミットされたら「済み」にする。セッションは CLAUDE.md を開始時にしか読まないので、表に残しておけば、後から開いたセッションも気づける。
 - 引き継いだ先のセッションがまだ無い分野（エフェクト・音など）は、ユーザーにそのセッションを作るかを聞く。作らない間は、表に「受けるセッションなし（保留）」と書いておく。
 
-### 増やすとよいセッションの案（2026-11-30。作るか・いつ作るかはユーザーが決める）
+### 増やすとよいセッションの案（2026-11-30。作るか・いつ作るかはユーザーが決める。2026-12-20 にエフェクト・サウンド・物理（当たり判定）を作った。UI・軽量化はまだ）
 | 分野 | 担当する所 | 要る時期 | 今の状態 |
 |---|---|---|---|
 | **エフェクト（VFX）** | パーティクル（マズルフラッシュ・着弾の火花・倒したとき・回復の光・ボスの予備動作の目印）、弾の軌跡、弾痕（デカール）。新しいフォルダ（例：`Effects/`）と、その描画（ビルボード・加算合成のシェーダは Shader のセッションと相談） | 段階 6〜8（アビリティ・ボスの予備動作で「見て分かる」ことが要る） | 仕組みが無い（今の弾の線・回復の線は ImGui で描いた HUD） |
@@ -544,10 +557,13 @@ Source/Engine/
 - 版は `kAnimGraphVersion = 7`（1 最初 / 2 エディタ上の位置 / 3 通知 / 4 モンタージュ / 5 モンタージュの重ねる範囲 / 6 LayeredBlend / 7 エイムオフセット）。Scene と同じく「その版以降だけ読む」。
 - Scene に保存するのは `graphPath` だけ（`anGraph`）。読み込み時にグラフのファイルを読む。**グラフの変更は「保存」ボタンを押すまでファイルに残らない。**
 - 名前だけ（`Enemy`）を入れると `AnimGraphPathFromName` が `Data/Anim/Enemy.animgraph.json` にする。
-- 今あるグラフ（2026-11-09 時点）：
-  - `Enemy`：版 7。根が LayeredBlend（下地＝Idle / Run / Death のステートマシン、重ねる側＝Guard / Attack / Death のステートマシン、`spine` から先）。エイムを使っている。モンタージュ `HitReact`
-  - `Players`：版 6。根が LayeredBlend（入力は2つともステートマシン）。エイムは無し
-  - `Character` / `Large` / `Player1`：版 2。根がステートマシンだけ
+- 今あるグラフ（2026-12-21 に Animation のセッションが確かめた。コードは 2026-11-09 から変わっていない）：
+  - `ATK` / `SUP` / `TANK`（`Look_DPS` / `Look_Support` / `Look_Tank`）：版 7。根が LayeredBlend（`Bip001-Spine` から先、なじませ 1 段）。下地＝Idle / Run / Death / Revive、重ねる側＝Aim / Attack / Death / Revive。パラメータ `Downed`・`Heal`・`AimPitch` は有るが使っていない。エイムはオフ（AI 仲間は `AimPitch` を渡していない）。ダウン中は `Dead` も true なので倒れる動きになる
+  - `Enemy`：版 7。根が LayeredBlend（下地＝Idle / Run / Death、重ねる側＝Guard / Attack / Death、`spine` から先）。エイムを使っている。モンタージュ `HitReact`
+  - `Anima`（ボス `BOSSVer2`）：版 7。根がステートマシン。**問題が2つ**：Attack のクリップが `loop: true` で戻る遷移が `waitForEnd` だけなので、一度攻撃すると Attack から出られない。倒れる遷移のパラメータが `Death`（Trigger）で、コードが渡す `Dead`（Bool）と違うので倒れる動きにならない（Death のクリップも `loop: true`）。データだけで直る（`Claude_deliver\ANIM-plan\アニメ_現状と案.md` の候補 A）
+  - `Player1`（Player・Ally の Prefab。Stage の始めに `Look_*` へ入れ替わるので、今は代わりのグラフ）：版 2。根がステートマシン。倒れる遷移が `Death`（10章）
+  - `Players`（版 6）・`Character` / `Large`（版 2）：どこからも使われていない
+- 左手持ちに見える理由（0章「見た目」）：`GltfSkinnedLoader` / `GltfMeshLoader` が右手系 → 左手系の変換をしていないので、モデルが鏡になっている。直す案は上の資料の候補 C（スキン付きだけ X を反転）
 
 ### エディタ
 - **Inspector の Animator 欄**：クリップ1つの再生、グラフのファイルの保存／読み込み、グラフの根が Clip / BlendSpace1D / LayeredBlend ならその詳細（LayeredBlend は入力の中身も入れ子で出る）、パラメータの編集。
@@ -785,6 +801,13 @@ Source/Engine/
 | 2026-12-14 | ゲーム（見た目） | AI | （知らせ）見た目-1 が **Scene の版 32** と `InspectorPanel.cpp`・`StageSerializer.cpp`・`ViewportPanel.cpp` を使う。コミットされるまで、AI のセッションはこの3つのファイルと保存の版を変えない。次に版を上げるときは 33 から。※ 2026-12-14 に見た目-3 が **版 33** を使う（`StageSerializer.cpp`・`ViewportPanel.cpp`・`RenderSystem.cpp`）。コミットされるまで触らない。その次は 34 から | 済み（版 32 は `98df9d7`、版 33 は `07ba228`。次は 34 から。AI のセッションはこの3つのファイルを触ってよい） |
 | 2026-11-30 | AI | Animation | （任意・急がない）Anim Graph のキャンバスの共通の処理（パン・ホイールの拡大縮小・方眼・文字の拡大）を、AI のセッションが AI-7a で作る `Editor/NodeCanvas` に移すか検討する。つなぐ所：`Editor/NodeCanvas.h`（AI-7a で中身が決まる）、`AnimGraphCanvas.cpp` の `AddTextZ` `TextSizeZ` `ApplyWheelZoom` `DrawCanvasBackground` | AI-7a の後に。受けるセッション：Animation |
 | 2026-12-15 | ゲーム | AI | NavGrid を NavMesh にする計画（ユーザーの希望）。計画は `Claude_deliver/NavMesh-plan/NavMesh_計画.md`、ユーザーが Recast & Detour を選んだ（12章の NAV-0〜4） | NAV-0 は済み（`9d623f4`）。次は NAV-1 |
+| 2026-12-20 | メイン | ゲーム | **メトロ-4**：Metro を通しで遊んで長さ・難しさを見る。メトロ-3 の自動の試しで AI 仲間がボスを撃たなかったので、STOP 4 でプレイヤーが横へ動いて仲間が撃ち始めるか確かめる（撃たなければ原因を調べる）。`Game/NavBake` は NAV-1 がコミットされるまで変えない | 始める |
+| 2026-12-20 | メイン | AI | **NAV-1**：先にユーザーが recastnavigation v1.6.0 を `External/recastnavigation/` に置く（手順は AI のセッションが説明）。`ViewportPanel.cpp` は HB-1 がコミットされてから。保存の版は 35（NAV-4） | 始める |
+| 2026-12-20 | メイン | 当たり判定 | 計画（`Claude_deliver\HB-plan\当たり判定_計画.md`）の Q1〜Q6 をユーザーに聞き、`Claude_deliver\HB-1` を貼ってもらう → HB-2〜5。13章を作る。保存の版は 34（HB-4） | 始める |
+| 2026-12-20 | メイン | エフェクト | 計画を立てる（FX-1〜。マズルフラッシュ・着弾など）：全体の分け方・ゲームとつなぐ所（出来事の入口）・描画の仕組み・ユーザーが決めること。14章を作る | 計画から |
+| 2026-12-20 | メイン | サウンド | 計画を立てる：再生の仕組み・音のファイルの形と置き場所・ゲームとつなぐ所・ユーザーが用意する物。15章を作る | 計画から |
+| 2026-12-20 | メイン | 軽量化 | 重さを測る計画と最初の計測：Release で Stage と Metro の 1 フレームの内訳（描画・ゲームの更新・AI・経路探索・ImGui）。測り方（Tracy を使うか、自作の計測の印か）をユーザーと決める。直す案は担当のセッションへの引き継ぎとして出す。16章を作る | 計画から |
+| 2026-12-20 | メイン | コードの構成 | 書き方・構成の点検：重なった処理・長いファイル・依存の向き・名前・文字化けの一覧と、直す案の優先順。直すのはメインが順番を決めてから。17章を作る | 調べるだけから |
 | 2026-12-15 | AI | ゲーム | （知らせ）NAV-0 で `Game/GameContext.h` を2行変える（ユーザーの指示）：前方宣言の `class EngineNavGrid;` を `class NavigationData;` に、`EngineNavGrid* nav` を `NavigationData* nav` に。`OpponentComponent.cpp` は変えなくてよい（`ctx.nav->FindPath` はそのまま使える）。`EngineNavGrid` だけにある関数（`Blocked` など）を `ctx.nav` から呼ぶときは、`IsWalkable` などの入口の関数を使う。NAV-1 で `Game/NavBake` を共用にするので、始める前に順番を決める | 済み（コミット `9d623f4`） |
 
 **最優先は 0章のロードマップ**（協力型 PvE のゲーム作り）。段階 1「3人チーム」・2「基本の AI 戦闘」・4「ダウン・蘇生」・5「ウェーブ・勝敗」（Title から Result まで一周。2026-11-30）は済み。段階 3「武器」は仕組みだけ済み（武器の種類と値はキャラのモデルが決まってから）。**次は AI Editor（AI のセッション。12章）**。段階 6「アビリティ」はその後（2026-11-30 にユーザーが決めた。計画はまだ。始めるときに全体の分け方とユーザーの決めることを出す。エフェクト・音が関わるので、2章「分野をまたぐ作業の引き継ぎ」に沿って分ける）。**AI のセッションが `AllyComponent` を触っている間、ゲームのセッションは `AllyComponent.*` を変えない**（同じファイルを2つのセッションで同時に直さない）。各段階はさらに小さく分け、1つずつビルドと動作確認をする。資料の優先度は、ロール選択・チームと AI 仲間が最優先、武器・HP と蘇生・ウェーブ・HUD が高、アビリティが中〜高、敵・ボスと演出が中、AI の集合指示が低〜中（基本の AI ができてから）。
@@ -938,3 +961,60 @@ Source/Engine/
   - AI-9 で決めたこと（2026-12-11。ユーザーが4つともおすすめを選んだ）：①Utility は **BT のノード**（`UtilitySelector` と、子に付ける点数の Decorator。UE のコミュニティの BTUtility プラグインと同じ形。今の BT エディタ・保存・F3 がそのまま使える）②最初に点数で決めさせるのは**手（撃つ・回復・起こす・リロード）**③最初の一歩は**今と同じ動きを点数で再現**（Strangler Fig。AI-9c で賢くする）④点数のまとめ方は**掛け算＋補正**（Dave Mark の Infinite Axis Utility System。どれか1つが 0 ならその行動はしない。条件の数で点数が下がりすぎないよう `1 − 1/n` で補正）
   - AI-8 で決めたこと（2026-12-07。ユーザーが3つともおすすめを選んだ）：①AI 仲間は**知った敵だけ狙う**（見えた・聞こえた・攻撃された。切り替えの設定で前の選び方にも戻せる）②音と攻撃を伝える1行は **AI のセッションがゲームのファイルに足す**（11章で知らせる）③設定は**新しい `AIPerceptionComponent`**（あとで敵にも付けられる。保存は Scene の版 31）。初めの値の案：見える 30m・見失う 35m・視野 140°（正面から左右 70°）・向きに関係なく気づく 3m・覚えておく 5 秒・調べる間隔 0.2 秒・線は 1 回 4 本まで・銃声が聞こえる 30m。敵（`OpponentComponent`）の Perception は今回は作らない（ゲームのセッションの部品）
   - AI-7 で決めたこと（2026-11-30。ユーザーが選んだ）：箱の位置は**手で置いて保存**（ファイルの版 2）。キャンバスは**共通の部品を新しく作る**（`Editor/NodeCanvas`。Anim Graph の内部 `AnimGraphPanelInternal.h` は Animation のセッションの物で、ほかのファイルから使わない約束なので触らない。Anim Graph を NodeCanvas へ移すかは、あとで Animation のセッションに任せる＝11章の引き継ぎ）。Play 中の表示は **AI-7a** で作る。AI ごとの木のパスは **AI-7c** で作る（Scene の版を上げる）
+
+---
+
+## 16. 軽量化（2026-12-21 に軽量化のセッションが作った）
+
+重さの計測と原因の切り分け。**直すのは、その場所を担当するセッションへの引き継ぎ**（2章の表）。詳しい数字・表・案は `Claude_deliver\PERF-plan\軽量化_計測と案.md`、元の数字は同じフォルダの `perf_result_2026-12-21.txt`。
+
+### 測り方
+- **1 フレームの ms で比べない。** スワップチェーンが古い形（`DXGI_SWAP_EFFECT_DISCARD`・ウィンドウ）なので、`Present` が画面のリフレッシュレートに合わせて止まる（このPCは 164Hz＝6.1ms）。`kTargetFps = 0` にしても、画面の速さより速くならない。**比べるのは「CPU の仕事の時間」（Present の待ちを除く）と「GPU の時間」（D3D11 のタイムスタンプのクエリ）**（UE の `stat unit` の Game / Draw / GPU と同じ見方）。
+  - 0章の「Metro は Release で 1 フレーム約 6ms＝島の約 2.6 倍」「メトロ-3 の 1 フレーム平均 5.0ms」は、画面の更新を待つ時間を測っていた可能性が高い（ノートPCの画面の速さで値が変わる）。
+- 2026-12-21 の計測のしかた（作業用の複製 `C:\Users\user\ClaudeScratch\PERF` だけ。リポジトリは変えていない）：仮のヘッダ `Core/PerfProbe.h`（CPU の区間・Component の種類ごとの時間・GPU のタイムスタンプ 9 点を 6 フレーム遅れで読む・描画命令と三角形の数）、`Engine.cpp` に自動運転（Stage → Metro を Play、240 フレーム待ってから idle 1200 フレーム → 毎フレーム合図してプレイヤーをロボットの 2.5m 後ろに置く run）。Release・`kTargetFps = 0`・ウィンドウ 1920×1040。PC は Core i5-13400F・RTX 4060。
+- **Tracy 0.14.1 は Debug・Release の両方で、もう動いている**（`Game.vcxproj` の `TRACY_ENABLE` と `TracyClient.cpp`）。ただ、計測の印（`ZoneScoped`・`FrameMark`）が Source に1つも無いので、受信のスレッドが起動しているだけ（10章の「Tracy は使われていない」は、正しくは「組み込まれているが印が無い」）。
+- 測り方の案（**ユーザーが決める**。2026-12-21 に出した）：A 自作の `stat unit` の表（画面の隅に Frame / Game / Draw / GPU の ms。新しい `Core/PerfStats.h/.cpp`＋`Engine.cpp`。GPU を RenderScene の中で分けるなら `ViewportPanel.cpp` も＝HB-1 → NAV-1 → エフェクトの後）＋細かく追うときだけ Tracy の印（おすすめ）／B Tracy だけ（tracy-profiler の画面を別に取ってくる）／C 今の仮のコードを複製で使い続ける。
+
+### 結果（2026-12-21・コミット `be51762` の作業ツリー・平均 ms）
+| | Stage idle | Stage run | Metro idle | Metro run |
+|---|---|---|---|---|
+| CPU の仕事（Present の待ちを除く） | 0.35 | 0.42 | 0.47 | 0.46 |
+| GPU 合計 | 0.52 | 0.72 | **2.96** | **2.98** |
+| GPU の影（静的）／本描画（静的） | 0.19 / 0.19 | 0.25 / 0.32 | **1.13 / 1.68** | **1.13 / 1.70** |
+| 描画命令（本描画・影とも） | 約 2260 | 約 2270 | 約 5010 | 約 5020 |
+| 三角形（1 パス） | 73 万 | 74 万 | **478 万** | 480 万 |
+- CPU の内訳（run）：エディタのパネル 0.09〜0.10、描画の命令 0.10〜0.16、Component の Update 0.05〜0.06（Ally 0.015・Player 0.012・Opponent 0.010・GameRule 0.006）、AnimationSystem 0.04〜0.06。**AI・経路探索・ゲームの更新は軽い**（敵が同時に最大 7 体）。描画命令 5000 回でも CPU は 0.08ms。
+- **止まり**：Stage の run で 98.7ms と 147.9ms（どちらも AnimationSystem 87〜137ms＝敵・ボスのスキンドのモデルを初めて読む瞬間。メトロ-3 の「130〜217ms」と同じ物）。Component の Update の最大 13.4ms（敵を出した瞬間＝Prefab の JSON を読む、と見ている）。23〜26ms の Present の止まりが数回（Windows 側）。Metro で読み込みの止まりが出なかったのは、同じ起動で Stage が先に読んでいたから。
+- 制限：1台・1回の起動。Metro は 150 秒で打ち切り（ボスまで行っていない）。カメラはプレイヤーの向きのまま。弱い GPU では未計測。
+
+### 重い所と引き継ぎ（状況は11章の表と同じ書き方）
+| 順 | 中身 | 引き継ぎ先 | 状況 |
+|---|---|---|---|
+| 1 | **静的メッシュにカリングが無い**：本描画も影もサブメッシュを全部描く（Metro は 1 パス 478 万三角形）。読み込み時にサブメッシュの境界の箱を作り、視錐台カリング（UE の Frustum Culling）と、影は影の範囲（30m）の外を描かない。効く量は未計測（見込み） | **メインに相談**（Shader のセッションが無い。`Graphics/Mesh`・`Assets/GltfMeshLoader`・`Systems/RenderSystem`・`MeshShader`・`EngineShadowMap`） | 案のみ |
+| 2 | 影のパス（`EngineShadowMap::DrawMesh`）が `hiddenSubmesh`・`sm.visible` を見ない（隠したサブメッシュも影を落とす＝見た目のバグでもある） | メインに相談（1 と一緒に） | 案のみ |
+| 3 | 初めてモデルを読む瞬間の止まり 90〜140ms。Play の始めに Spawner・PartySetup の Prefab が使うモデルを先に読む（UE の Preload） | ゲーム（Spawner・PartySetup）。`Assets/` のキャッシュは担当が無いのでメインに相談 | 案のみ |
+| 4 | Prefab を出すたびに JSON を読む（17章の S-5。13ms の止まりの候補） | メインが順番を決める（`StageSerializer.cpp` は共通） | 案のみ |
+| 5 | 「影を受けない」Metro でも、トンネルが影のパスに全部描かれる（1.1ms）。MeshRenderer に「影を落とさない」（UE の Cast Shadow）を足す案（保存の版が要る） | メインに相談 | 案のみ |
+| 6 | Tracy が印の無いまま動いている。使うなら印を足す、使わないなら `TRACY_ENABLE` を外す（`.vcxproj` なのでユーザーが変える） | ユーザー（測り方の案と一緒に決める） | 案のみ |
+- 急がなくてよい物：AI・経路探索・ゲームの更新・アニメ（どれも 0.1ms 以下）、描画命令の数、エディタのパネル。この PC では 60FPS（16.7ms）に対して余裕が大きい。気をつけるのは弱い GPU のノートPC と、モデルを初めて読む止まり。
+
+---
+
+## 17. コードの構成（2026-12-20 にコードの構成のセッションが作った）
+
+書き方・構成の点検。**最初は調べて一覧と案を出すだけ**（ソースは触っていない）。直すのは、そのファイルを担当するセッションが触っていない時に、メインが順番を決めてから。詳しい一覧・業界の作り・優先順は `Claude_deliver\STRUCT-plan\コード構成_点検.md`。
+
+### 見つけた物（第1回・2026-12-20・コミット `be51762` の時点）
+- **S-1 ViewportPanel がエディタの画面とゲームのループを兼ねている**：`DrawUI` が1つの関数で約 640 行。入力を作る・NavGrid を作る・全 Entity の `Update`・Play 中の HUD（約 360 行）・ギズモが同じ関数にあり、`EngineNavGrid nav` と `GameFlow flow` も ViewportPanel が持つ。UE なら `UWorld::Tick`・`UGameInstance`・`AHUD`・`FSceneRenderer`・`FEditorViewportClient` に分かれる所。案：ゲームのループ（＋nav・flow）→ 入力 → HUD → 描画 の順に別のファイルへ（動きは変えない）。**HB-1 → NAV-1 → エフェクトが終わってから**。
+- **S-2 依存の向き**：`Core/Engine` が `Editor/` を include している（エディタ無しで動かない）。Components ⇔ Game ⇔ AI が互いに include し合う輪。新しく作る物から逆向きを足さない。
+- **S-3 地面を調べる処理が5か所**（10章の `FindGround` 3つに加えて `OpponentComponent.cpp`・`PlayerComponent.cpp` のループと `NavBake.cpp`）。「MeshRenderer → Mesh（空なら立方体）」は `WeaponTrace.cpp` も入れて6か所。案：`Physics/` に世界への問い合わせの入口を1つ（UE の `LineTraceSingleByChannel`）。HB と NAV-1 の後。
+- **S-4 `PlayerComponent::Update` が約 230 行**（10章）。まずファイルの中で関数に分ける（段階 6 の前）。
+- **S-5 Spawner・PartySetup が出すたびに Prefab の JSON をファイルから読む**（`StageSerializer::InstantiatePrefab` → `LoadPrefabDTO`）。案：パスごとに1回読むキャッシュ（軽量化の計測の後）。
+- **S-6 長いファイル**：`InspectorPanel.cpp` 900 行（上限。次に欄を足す前に Component の欄を別ファイルへ）、`ViewportPanel.cpp` 800、`BehaviorTreeEditor.cpp` 740、`StageSerializer.cpp` 729。
+- **S-7 壊れたコメントは `RenderSystem.cpp` の4行だけ**（34・61・62・109 行。元の文は `git show cce8561~1:Source/Engine/Systems/RenderSystem.cpp`）。ほかの UTF-8 BOM のファイルに化けは無かった。
+- **S-8 文字コード**：Source と Shader の 216 ファイルは Shift-JIS 170・UTF-8 BOM 33・UTF-8（BOM なし）8・ASCII 5、改行は全部 CRLF。**Shader の 13 ファイルが Shift-JIS のまま**（9章の決まりは UTF-8 BOM なし。行末が `\` になる危ない行は今は 0）。
+- **S-9** コメントの食い違い・使っていない物は 10章のとおり（`GraphicsDevice.cpp` の「VSync ON」、`ShaderHotReload`、SphereCast の登録、Tracy・DirectXTex）。**`.vcxproj` の照合**（2026-12-21）：登録 240 件（ClCompile 91・ClInclude 128・FxCompile 12・None 9）。無いファイルの登録は SphereCast の1つだけ、Source と Shader の登録漏れは 0、同じ名前の `.cpp` も無い。ほかに、①`Game.vcxproj.filters` に `AI/NavigationData.h` が無い（VS でフォルダの外に出るだけ。ユーザーが VS で `AI` へドラッグすれば直る）②Debug・Release とも `TRACY_ENABLE` と `TracyClient.cpp` が入っていて、計測の印が無いまま Tracy が毎回動いている（使うかは軽量化のセッションが決める）③DirectXTex は `ProjectReference` で毎回ビルドされるが、Source では使っていない。どれも `.vcxproj` なのでユーザーが VS で変える。変えるなら、ほかのセッションが VS にファイルを足していない時にまとめて1回。
+- **S-10** `PlayerComponent` を持つ最初の Entity を探すループが 18 か所。`FindPlayer(world)` を1つ作れば 0章の前提が1か所になる。
+
+### 優先順の案（メインが決める）
+1 RenderSystem のコメント4行 → 2 VSync のコメント・Shader 13 ファイルの変換 → 3 PlayerComponent を関数に分ける（メトロ-4 の後）→ 4 InspectorPanel を分ける（版 34・35 の後）→ 5 地面の問い合わせを1つに（HB・NAV-1 の後）→ 6 ViewportPanel を分ける（HB-1 → NAV-1 → エフェクトの後）→ 7 Prefab のキャッシュ → 8 Core と Editor を分ける。
