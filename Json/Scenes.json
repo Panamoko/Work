@@ -1,12 +1,10 @@
 {
     "scenes": [
-        "Stage",
         "Characters",
         "Scene2",
         "Title",
         "Result",
         "RoleSelect",
-        "Scene6",
         "Metro"
     ]
 }

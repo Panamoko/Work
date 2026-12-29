@@ -18,7 +18,9 @@ namespace uel {
     void DrawMainMenuBar(World& world, EntityId& selected, CommandHistory& history,
         bool playing, bool& togglePlayRequested,
         const std::vector<std::string>& sceneNames, int& activeScene, bool& addSceneRequested,
-        std::string& renameSceneRequested, bool& sceneSaved);
+        std::string& renameSceneRequested, bool& sceneSaved, bool& deleteSceneRequested);
+    // Scene を消す前の確かめの窓。open が true のフレームに開く。「ごみ箱へ移す」が押されたフレームだけ true を返す
+    bool DrawDeleteScenePopup(bool open, const std::string& sceneName, const std::vector<std::string>& usedBy);
     void DrawAssetBrowserPanel(World& world, EntityId& selected, CommandHistory& history);
     void DrawAnimationEditorPanel(World& world, EntityId selected, ID3D11Device* device);
 

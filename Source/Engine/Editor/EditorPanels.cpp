@@ -108,7 +108,7 @@ namespace uel {
     void DrawMainMenuBar(World& world, EntityId& selected, CommandHistory& history,
         bool playing, bool& togglePlayRequested,
         const std::vector<std::string>& sceneNames, int& activeScene, bool& addSceneRequested,
-        std::string& renameSceneRequested, bool& sceneSaved)
+        std::string& renameSceneRequested, bool& sceneSaved, bool& deleteSceneRequested)
     {
         static char sceneRenameBuf[64] = "";
         // 現在のSceneごとに保存先を変える
@@ -158,6 +158,7 @@ namespace uel {
                 if (ok) { renameSceneRequested = sceneRenameBuf; ImGui::CloseCurrentPopup(); }
                 ImGui::EndPopup();
             }
+            if (!playing && sceneNames.size() > 1 && ImGui::SmallButton(u8"Scene を削除")) deleteSceneRequested = true;
             ImGui::EndMainMenuBar();
         }
 
@@ -173,6 +174,35 @@ namespace uel {
         }
         if (doLoad && StageSerializer::Load(world, kPath.c_str())) { selected = EntityId{}; history.Clear(); }
     }
+
+    bool DrawDeleteScenePopup(bool open, const std::string& sceneName, const std::vector<std::string>& usedBy)
+    {
+        if (open) ImGui::OpenPopup(u8"Scene を削除###DeleteScenePopup");
+
+        bool confirmed = false;
+        if (ImGui::BeginPopupModal(u8"Scene を削除###DeleteScenePopup", nullptr,
+            ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+            ImGui::Text(u8"「%s」を削除しますか？", sceneName.c_str());
+            ImGui::TextDisabled(u8"%s をごみ箱へ移します", SceneFilePath(sceneName + ".json").c_str());
+            ImGui::TextDisabled(u8"「元に戻す」（Ctrl+Z）の履歴も空になります");
+
+            if (!usedBy.empty()) {
+                ImGui::Separator();
+                const ImVec4 warn(1.0f, 0.75f, 0.30f, 1.0f);
+                ImGui::TextColored(warn, u8"次の Scene に、ここへ移る設定が残っています：");
+                for (const auto& n : usedBy) ImGui::BulletText("%s", n.c_str());
+                ImGui::TextColored(warn, u8"削除すると、そこから先へ進めなくなります");
+            }
+
+            ImGui::Separator();
+            if (ImGui::Button(u8"ごみ箱へ移す")) { confirmed = true; ImGui::CloseCurrentPopup(); }
+            ImGui::SameLine();
+            if (ImGui::Button(u8"キャンセル")) ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+        return confirmed;
+    }
+
 
     void DrawEnvironmentPanel(SceneLighting& light, PostProcessSettings& post)
     {

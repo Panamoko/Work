@@ -31,6 +31,8 @@ namespace uel {
         void StartPlay();
         void StopPlay();
         bool RenameActiveScene(const std::string& newName);
+        bool DeleteActiveScene();                                                // 今の Scene を消す（ファイルはごみ箱へ）
+        std::vector<std::string> FindSceneUsers(const std::string& name) const;  // その Scene へ移る設定が残っている、ほかの Scene の名前
         void LoadPlayScene(int index, bool allowSelectedFallback);
 
         std::unique_ptr<Window>         window;
@@ -49,6 +51,7 @@ namespace uel {
 
         CommandHistory       history;
         TransformEditSession inspectorSession;
+        std::vector<std::string> deleteSceneUsers;   // 削除の確かめの窓に出す、FindSceneUsers の結果（窓を開くときに1回だけ調べる）
         MeshCache            meshCache;
         EditorMode           mode = EditorMode::Edit;
         SceneLighting        lighting;

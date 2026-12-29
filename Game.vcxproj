@@ -209,6 +209,7 @@
     <ClInclude Include="Source\Engine\Game\InputState.h" />
     <ClInclude Include="Source\Engine\Game\MatchStats.h" />
     <ClInclude Include="Source\Engine\Game\NavBake.h" />
+    <ClInclude Include="Source\Engine\Game\NavGeometry.h" />
     <ClInclude Include="Source\Engine\Game\Role.h" />
     <ClInclude Include="Source\Engine\Game\Team.h" />
     <ClInclude Include="Source\Engine\Game\Weapon.h" />
@@ -312,6 +313,7 @@
     <ClCompile Include="Source\Engine\Editor\WaveOverlay.cpp" />
     <ClCompile Include="Source\Engine\Editor\WeaponModelInspector.cpp" />
     <ClCompile Include="Source\Engine\Game\NavBake.cpp" />
+    <ClCompile Include="Source\Engine\Game\NavGeometry.cpp" />
     <ClCompile Include="Source\Engine\Game\Weapon.cpp" />
     <ClCompile Include="Source\Engine\Game\WeaponTrace.cpp" />
     <ClCompile Include="Source\Engine\Graphics\DdsTexture.cpp" />

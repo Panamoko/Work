@@ -14,15 +14,34 @@
 #include "Engine/Editor/AnimGraphPanel.h"
 #include "Engine/Editor/BehaviorTreeEditor.h"
 #include "Engine/Components/SkinnedMeshComponent.h"
+#include "Engine/Components/GameRuleComponent.h"
 
 #include <filesystem>
 #include <imgui.h>
 #include <cwchar>
 #include <timeapi.h>                    // timeBeginPeriod（Sleep の精度を 1ms にする）
+#include <shellapi.h>                   // SHFileOperationW（ごみ箱へ移す）
 #pragma comment(lib, "winmm.lib")       // timeBeginPeriod の実体
 
 namespace uel {
+    // ファイルをごみ箱へ移す。間違えて消しても戻せるように、std::filesystem::remove は使わない。
+// 失敗したときの知らせ（使用中など）は Windows が窓で出す
+    bool MoveToRecycleBin(HWND owner, const std::filesystem::path& file) {
+        std::error_code ec;
+        std::filesystem::path full = std::filesystem::absolute(file, ec);
+        if (ec) return false;
+        std::wstring from = full.make_preferred().wstring();
+        from.push_back(L'\0');                      // 終わりの印が2つ要る（ファイルを並べて渡せる形なので）
 
+        SHFILEOPSTRUCTW op{};
+        op.hwnd = owner;
+        op.wFunc = FO_DELETE;
+        op.pFrom = from.c_str();
+        op.fFlags = FOF_ALLOWUNDO                   // ごみ箱へ
+            | FOF_NOCONFIRMATION | FOF_SILENT       // 確かめは自分の窓で済ませた。進み具合も出さない
+            | FOF_WANTNUKEWARNING;                  // ごみ箱が使えず完全に消えてしまうときだけ、Windows が確かめる
+        return SHFileOperationW(&op) == 0 && !op.fAnyOperationsAborted;
+    }
     namespace {
         // FPS を固定する。1フレームの処理が早く終わったら、次のフレームの開始時刻まで待つ。
         // 待ち方：残りが 2ms 以上なら Sleep で待つ（CPU を休ませる）。最後の少しは時刻を見ながら回す（Sleep は 1ms ほどずれるため）
@@ -187,10 +206,10 @@ namespace uel {
             std::vector<std::string> names; names.reserve(scenes.size());
             for (auto& s : scenes) names.push_back(s.name);
 
-            bool togglePlay = false, addScene = false, sceneSaved = false;
+            bool togglePlay = false, addScene = false, sceneSaved = false, deleteScene = false;
             std::string renameScene;
             DrawMainMenuBar(scenes[activeScene].world, scenes[activeScene].selected, history,
-                mode == EditorMode::Play, togglePlay, names, activeScene, addScene, renameScene, sceneSaved);
+                mode == EditorMode::Play, togglePlay, names, activeScene, addScene, renameScene, sceneSaved, deleteScene);
             if (sceneSaved) StageSerializer::SaveEnvironment(lighting, postSettings, SceneFilePath("Environment.json").c_str());
             if (addScene) {
                 auto taken = [&](const std::string& nm) { for (auto& s : scenes) if (s.name == nm) return true; return false; };
@@ -211,6 +230,13 @@ namespace uel {
                 }
             }
             if (!renameScene.empty() && mode == EditorMode::Edit) RenameActiveScene(renameScene);
+            
+            // Scene の削除：ボタンが押されたフレームに確かめの窓を開き、窓の「ごみ箱へ移す」で実際に消す
+            if (mode == EditorMode::Edit) {
+                if (deleteScene) deleteSceneUsers = FindSceneUsers(scenes[activeScene].name);
+                if (DrawDeleteScenePopup(deleteScene, scenes[activeScene].name, deleteSceneUsers)) DeleteActiveScene();
+            }
+            
             // ここで確定（addScene後・activeScene確定後に束縛）
             EditorScene& sc = scenes[activeScene];
             World& world = sc.world;
@@ -306,5 +332,43 @@ namespace uel {
         StageSerializer::SaveSceneList(names, SceneFilePath("Scenes.json").c_str());                     // 一覧も更新
         return true;
     }
+    std::vector<std::string> Engine::FindSceneUsers(const std::string& name) const
+    {
+        std::vector<std::string> users;
+        for (const auto& s : scenes) {
+            if (s.name == name) continue;               // 自分自身は一緒に消えるので見ない
+            for (const auto& slot : s.world.Slots()) {
+                if (!slot) continue;
+                const auto* ui = slot->GetComponent<ScreenUIComponent>();
+                const auto* rule = slot->GetComponent<GameRuleComponent>();
+                const bool uses =
+                    (ui && (ui->nextScene == name || ui->button2Scene == name || ui->button3Scene == name)) ||
+                    (rule && (rule->winScene == name || rule->loseScene == name));
+                if (uses) { users.push_back(s.name); break; }   // Scene の名前は1回だけ入れる
+            }
+        }
+        return users;
+    }
 
+    bool Engine::DeleteActiveScene()
+    {
+        if (scenes.size() <= 1) return false;           // 最後の1つは消さない（開く Scene が無くなる）
+
+        // 先にファイル。移せなかったら、一覧にも残す（一覧とファイルが食い違わないように）
+        const std::filesystem::path file = SceneFilePath(scenes[activeScene].name + ".json");
+        std::error_code ec;
+        if (std::filesystem::exists(file, ec) && !MoveToRecycleBin(window->GetHandle(), file)) return false;
+
+        // 元に戻すの履歴は World への参照を持っている。scenes の要素を消すと後ろの要素がずれるので、必ず先に空にする
+        history.Clear();
+        inspectorSession = TransformEditSession{};
+
+        scenes.erase(scenes.begin() + activeScene);
+        if (activeScene >= (int)scenes.size()) activeScene = (int)scenes.size() - 1;
+
+        std::vector<std::string> names;
+        for (auto& s : scenes) names.push_back(s.name);
+        StageSerializer::SaveSceneList(names, SceneFilePath("Scenes.json").c_str());    // 次の起動で戻ってこないように
+        return true;
+    }
 } // namespace uel
