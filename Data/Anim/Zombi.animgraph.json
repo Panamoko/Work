@@ -1,0 +1,163 @@
+{
+    "version": 7,
+    "params": [
+        {
+            "name": "Speed",
+            "type": 0,
+            "value": -0.05999999865889549
+        },
+        {
+            "name": "Attack",
+            "type": 2,
+            "value": 0.0
+        },
+        {
+            "name": "Dead",
+            "type": 1,
+            "value": 0.0
+        }
+    ],
+    "root": [
+        {
+            "type": "StateMachine",
+            "entry": 0,
+            "states": [
+                {
+                    "name": "Idle",
+                    "node": [
+                        {
+                            "type": "Clip",
+                            "clip": "Idle",
+                            "loop": true,
+                            "speed": 1.0,
+                            "speedParam": "",
+                            "notifies": []
+                        }
+                    ],
+                    "x": 0.0,
+                    "y": 0.0
+                },
+                {
+                    "name": "Move",
+                    "node": [
+                        {
+                            "type": "BlendSpace1D",
+                            "param": "Speed",
+                            "speed": 1.0,
+                            "smoothTime": 0.15000000596046449,
+                            "samples": [
+                                {
+                                    "clip": "Walk",
+                                    "position": 2.0
+                                },
+                                {
+                                    "clip": "Run",
+                                    "position": 4.199999809265137
+                                }
+                            ]
+                        }
+                    ],
+                    "x": 0.0,
+                    "y": 160.0
+                },
+                {
+                    "name": "Attck",
+                    "node": [
+                        {
+                            "type": "Clip",
+                            "clip": "Attack",
+                            "loop": false,
+                            "speed": 1.0,
+                            "speedParam": "",
+                            "notifies": []
+                        }
+                    ],
+                    "x": 280.7802429199219,
+                    "y": 61.5054817199707
+                }
+            ],
+            "transitions": [
+                {
+                    "from": 0,
+                    "to": 1,
+                    "blendTime": 0.20000000298023225,
+                    "waitForEnd": false,
+                    "conditions": [
+                        {
+                            "param": "Speed",
+                            "op": 0,
+                            "threshold": 0.10000000149011612
+                        }
+                    ]
+                },
+                {
+                    "from": 1,
+                    "to": 0,
+                    "blendTime": 0.20000000298023225,
+                    "waitForEnd": false,
+                    "conditions": [
+                        {
+                            "param": "Speed",
+                            "op": 1,
+                            "threshold": 0.10000000149011612
+                        }
+                    ]
+                },
+                {
+                    "from": 1,
+                    "to": 2,
+                    "blendTime": 0.20000000298023225,
+                    "waitForEnd": false,
+                    "conditions": [
+                        {
+                            "param": "Attack",
+                            "op": 0,
+                            "threshold": 0.0
+                        }
+                    ]
+                },
+                {
+                    "from": 2,
+                    "to": 1,
+                    "blendTime": 0.20000000298023225,
+                    "waitForEnd": true,
+                    "conditions": []
+                },
+                {
+                    "from": 2,
+                    "to": 0,
+                    "blendTime": 0.20000000298023225,
+                    "waitForEnd": true,
+                    "conditions": []
+                },
+                {
+                    "from": 0,
+                    "to": 2,
+                    "blendTime": 0.20000000298023225,
+                    "waitForEnd": false,
+                    "conditions": [
+                        {
+                            "param": "Attack",
+                            "op": 0,
+                            "threshold": 0.0
+                        }
+                    ]
+                }
+            ],
+            "anyX": -190.0,
+            "anyY": 8.0
+        }
+    ],
+    "montages": [],
+    "aim": {
+        "enabled": false,
+        "startBone": "",
+        "endBone": "",
+        "pitchParam": "AimPitch",
+        "yawParam": "",
+        "maxPitch": 60.0,
+        "maxYaw": 60.0,
+        "invertPitch": false,
+        "invertYaw": false
+    }
+}
