@@ -29,6 +29,7 @@
 #include "Engine/Components/NavBoundsComponent.h"
 #include "Engine/Game/NavBake.h"
 #include "Engine/Components/WeaponModelComponent.h"
+#include "Engine/Editor/HitboxOverlay.h"
 
 #include <algorithm>
 #include <memory>
@@ -254,29 +255,11 @@ namespace uel {
                 ImVec2 sa, sb; if (proj3(a, sa) && proj3(b, sb)) hdl->AddLine(sa, sb, col, 1.5f);
                 };
 
-            for (const auto& slot : world.Slots()) {
-                if (!slot) continue;
-                Entity* e = slot.get();
-                bool isSel = (!playMode && e->id == selected);
-                if (!showHitboxes && !isSel) continue;
-                auto* t = e->GetComponent<TransformComponent>();
-                auto* hb = e->GetComponent<HitboxComponent>();
-                if (!t || !hb) continue;
+            // 当たり判定（HB-1。骨に付いて動く形も出す。中身は HitboxOverlay.cpp）
+            DrawHitboxOverlay(hdl, world, OverlayView{ view, proj, imgPos, (float)viewWidth, (float)viewHeight },
+                device, selected, playMode, showHitboxes);
+            // Spawnerの湧き範囲（編集中に選択している時だけ、黄色の円）
 
-                auto ws = hb->GetWorldShapes(*t);
-                ImU32 bodyCol = IM_COL32(80, 220, 255, 220), headCol = IM_COL32(255, 90, 90, 230);
-                for (int pl = 0; pl < 3; ++pl) {
-                    circle(ws.bodyA, ws.bodyR, pl, bodyCol);
-                    circle(ws.bodyB, ws.bodyR, pl, bodyCol);
-                    circle(ws.headC, ws.headR, pl, headCol);
-                }
-                const float ox[4] = { 1, -1, 0, 0 }, oz[4] = { 0, 0, 1, -1 };
-                for (int k = 0; k < 4; ++k)
-                    line3({ ws.bodyA.x + ox[k] * ws.bodyR, ws.bodyA.y, ws.bodyA.z + oz[k] * ws.bodyR },
-                        { ws.bodyB.x + ox[k] * ws.bodyR, ws.bodyB.y, ws.bodyB.z + oz[k] * ws.bodyR }, bodyCol);
-                // Spawnerの湧き範囲（編集中に選択している時だけ、黄色の円
-
-            }
             if (!playMode) {
                 if (Entity* se = world.Get(selected)) {
                     auto* t = se->GetComponent<TransformComponent>();

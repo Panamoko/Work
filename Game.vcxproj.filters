@@ -455,6 +455,13 @@
     <ClInclude Include="Source\Engine\Editor\WeaponModelInspector.h">
       <Filter>Source\Engine\Editor</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\AI\NavigationData.h" />
+    <ClInclude Include="Source\Engine\Physics\BoneHitShapes.h">
+      <Filter>Source\Engine\Physics</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\HitboxOverlay.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="External\imgui-docking\imgui.cpp">
@@ -729,6 +736,12 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\Components\WeaponModelComponent.cpp">
       <Filter>Source\Engine\Components</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Physics\BoneHitShapes.cpp">
+      <Filter>Source\Engine\Physics</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\HitboxOverlay.cpp">
+      <Filter>Source\Engine\Editor</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
