@@ -1,5 +1,5 @@
 {
-    "schemaVersion": 29,
+    "schemaVersion": 33,
     "entities": [
         {
             "name": "Enemy3.glb",
@@ -181,7 +181,52 @@
             "uiButton2": "",
             "uiNext2": "",
             "uiButton3": "",
-            "uiNext3": ""
+            "uiNext3": "",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": "",
+            "alUsePerception": true,
+            "hasPerception": false,
+            "pcSight": 30.0,
+            "pcLoseSight": 35.0,
+            "pcAngle": 140.0,
+            "pcNear": 3.0,
+            "pcMaxAge": 5.0,
+            "pcInterval": 0.20000000298023225,
+            "pcTraces": 4,
+            "pcHear": 30.0,
+            "pcUseHearing": true,
+            "pcUseDamage": true,
+            "hasWeaponModel": false,
+            "wmMesh": "",
+            "wmBone": "WeaponContainer",
+            "wmVisible": true,
+            "wmScale": 1.0,
+            "wmPos": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "wmRot": {
+                "x": 0.0,
+                "y": 90.0,
+                "z": 90.0
+            },
+            "wmFpPos": {
+                "x": 0.23999999463558198,
+                "y": -0.2800000011920929,
+                "z": 0.6499999761581421
+            },
+            "wmFpRot": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "wmHealMesh": "",
+            "wmRecoilBack": 0.05999999865889549,
+            "wmRecoilUp": 4.0,
+            "wmSway": 0.012000000104308129
         },
         {
             "name": "ResultUI",
@@ -243,7 +288,7 @@
             "uiTitle": "RESULT",
             "uiSub": "",
             "uiButton": "もう一度",
-            "uiNext": "Stage",
+            "uiNext": "Metro",
             "uiShowResult": true,
             "hasRule": false,
             "ruleWin": "",
@@ -341,7 +386,52 @@
             "uiButton2": "ロール選択",
             "uiNext2": "RoleSelect",
             "uiButton3": "タイトル",
-            "uiNext3": "Title"
+            "uiNext3": "Title",
+            "alTree": "Ally",
+            "alTreeTank": "",
+            "alTreeDPS": "",
+            "alTreeSupport": "",
+            "alUsePerception": true,
+            "hasPerception": false,
+            "pcSight": 30.0,
+            "pcLoseSight": 35.0,
+            "pcAngle": 140.0,
+            "pcNear": 3.0,
+            "pcMaxAge": 5.0,
+            "pcInterval": 0.20000000298023225,
+            "pcTraces": 4,
+            "pcHear": 30.0,
+            "pcUseHearing": true,
+            "pcUseDamage": true,
+            "hasWeaponModel": false,
+            "wmMesh": "",
+            "wmBone": "WeaponContainer",
+            "wmVisible": true,
+            "wmScale": 1.0,
+            "wmPos": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "wmRot": {
+                "x": 0.0,
+                "y": 90.0,
+                "z": 90.0
+            },
+            "wmFpPos": {
+                "x": 0.23999999463558198,
+                "y": -0.2800000011920929,
+                "z": 0.6499999761581421
+            },
+            "wmFpRot": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            "wmHealMesh": "",
+            "wmRecoilBack": 0.05999999865889549,
+            "wmRecoilUp": 4.0,
+            "wmSway": 0.012000000104308129
         }
     ]
 }
